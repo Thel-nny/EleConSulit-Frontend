@@ -26,7 +26,32 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-status-bar"
-    ]
+      "expo-status-bar",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow EleConSulit to use the camera to scan device pairing codes.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow EleConSulit to choose a proof-of-payment photo.",
+          "cameraPermission": "Allow EleConSulit to take a proof-of-payment photo.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "04c38ef7-23e1-4467-abd8-602bd805f787"
+      }
+    }
   }
 }
