@@ -53,16 +53,15 @@ EleConSulit-Frontend/
 │   ├── app/                    # Screens. Every file here is a route.
 │   │   ├── _layout.tsx         # Root layout (navigator, providers)
 │   │   ├── index.tsx           # Entry screen: redirects to login or the user's home
-│   │   ├── (auth)/             # Login, register, join-room screens
-│   │   ├── (landlord)/         # Landlord dashboard, properties, bills, payments
-│   │   └── (tenant)/           # Tenant consumption, forecast, bills, payments
-│   ├── components/             # Reusable UI pieces (cards, buttons, charts)
-│   ├── lib/                    # Non-UI code
-│   │   ├── api.ts              # fetch wrapper that calls the backend
-│   │   ├── auth.ts             # token storage with expo-secure-store
-│   │   └── format.ts           # peso, kWh, and date formatting
-│   ├── hooks/                  # Custom React hooks
-│   └── types/                  # TypeScript types shared across screens
+│   │   ├── (auth)/             # Login screen
+│   │   ├── landlord/           # Landlord home, device pairing
+│   │   ├── tenant/             # Tenant home
+│   │   └── admin/              # Admin home
+│   ├── components/             # Reusable UI pieces (RoleGuard, RoleHome)
+│   └── lib/                    # Non-UI code
+│       ├── api.ts              # fetch wrapper that calls the backend
+│       ├── auth.ts             # token storage with expo-secure-store
+│       └── session.tsx         # logged-in user and sign-out handling
 ├── assets/                     # Icons and splash images
 ├── app.json                    # Expo configuration
 ├── .env.example                # Template for your local .env
@@ -88,24 +87,124 @@ Rules:
 
 ## Getting Started
 
+Follow these steps in order the first time you set up the app. The commands are for **PowerShell** on Windows.
+
+### Step 1: Install the tools on your computer
+
+1. Install **Node.js (LTS)** from https://nodejs.org/. Use the default options.
+2. Install **Git** from https://git-scm.com/.
+3. Close and reopen your terminal, then check that both work:
+   ```powershell
+   node -v
+   npm -v
+   git --version
+   ```
+   Each command should print a version number.
+
+### Step 2: Install Expo Go on your phone
+
+1. On your Android phone, open the **Play Store** and install **Expo Go**.
+2. If it is already installed, **update it**. Expo Go must support **SDK 58**, the version this project uses.
+
+### Step 3: Start the backend
+
+The app needs the API to log in and load data.
+
+1. Follow the backend setup guide ([EleConSulit-Backend/docs/SETUP.md](https://github.com/Thel-nny/EleConSulit-Backend/blob/main/docs/SETUP.md)) until `docker compose up` shows `Uvicorn running on http://0.0.0.0:8000`.
+2. Make sure you ran the seed step (`python -m app.devtools.seed`) so the demo accounts exist.
+3. Open http://localhost:8000/health on your computer. It should show `{"status":"ok"}`.
+
+Leave the backend running in its own terminal.
+
+### Step 4: Clone the repository
+
+Open a **new terminal** in the folder where you keep your projects:
+
 ```powershell
-# 1. Clone the repository
 git clone https://github.com/Thel-nny/EleConSulit-Frontend.git
 cd EleConSulit-Frontend
-
-# 2. Install dependencies
-npm install
-
-# 3. Create your local environment file and set the API URL
-copy .env.example .env
-
-# 4. Start the development server
-npx expo start
 ```
 
-Then scan the QR code in the terminal with **Expo Go** on your phone, or press `a` to open the Android emulator.
+### Step 5: Install dependencies
 
-Your phone and your computer must be on the **same Wi-Fi network**.
+```powershell
+npm install
+```
+
+This creates the `node_modules` folder. It can take a few minutes the first time.
+
+### Step 6: Find your computer's IP address
+
+Your phone reaches the backend through your computer's address on the Wi-Fi network, not `localhost`.
+
+1. Run:
+   ```powershell
+   ipconfig
+   ```
+2. Under your **Wi-Fi** adapter, copy the **IPv4 Address**, for example `192.168.1.10`.
+
+### Step 7: Create your `.env` file
+
+1. Copy the template:
+   ```powershell
+   copy .env.example .env
+   ```
+2. Open `.env` and replace `YOUR-LAN-IP` with the address from Step 6:
+   ```
+   EXPO_PUBLIC_API_URL=http://192.168.1.10:8000
+   ```
+3. Check it from your **phone's browser**: open `http://192.168.1.10:8000/health` (with your own IP). If it shows `{"status":"ok"}`, the phone can reach the backend. If it does not load, see [Connecting to the Backend](#connecting-to-the-backend) before going on.
+
+`.env` is gitignored. Never commit it.
+
+### Step 8: Connect to the same Wi-Fi
+
+Your phone and your computer must be on the **same Wi-Fi network**. Phone hotspots and school networks that block devices from seeing each other may not work; see [Troubleshooting](#troubleshooting).
+
+### Step 9: Start the app in Expo Go
+
+```powershell
+npx expo start --go
+```
+
+`--go` matters. This project includes `expo-dev-client`, so plain `npx expo start` opens in **development build** mode, which Expo Go cannot load. If you started without `--go`, press `s` in the terminal to switch to Expo Go. The terminal should say **"Using Expo Go"** above the QR code.
+
+### Step 10: Open the app on your phone
+
+1. Open **Expo Go** on your phone.
+2. Tap **Scan QR code** and scan the QR code shown in the terminal.
+3. Wait for the JavaScript bundle to load. The first load takes longer than later ones.
+
+The app should open on the login screen.
+
+### Step 11: Log in with a demo account
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Landlord | `landlord@demo.local` | `demo12345` |
+| Tenant | `tenant@demo.local` | `demo12345` |
+
+These accounts exist only on your local backend, created by the seed step in Step 3.
+
+### Everyday use
+
+After the first setup, you only need to:
+
+1. Start the backend (`docker compose up` in the backend folder).
+2. Run `npx expo start --go` in this folder.
+3. Scan the QR code with Expo Go, or open the project from the **Recently opened** list in Expo Go.
+
+Saving a file reloads the app on your phone automatically. To reload by hand, press `r` in the terminal, or shake the phone and tap **Reload**.
+
+If your IP address changed (for example, you joined a different Wi-Fi), update `.env` and restart with `npx expo start --go --clear`.
+
+### Using the Android emulator instead (optional)
+
+If you have Android Studio with an emulator:
+
+1. Start the emulator from Android Studio's **Device Manager**.
+2. In `.env`, set `EXPO_PUBLIC_API_URL=http://10.0.2.2:8000`.
+3. Run `npx expo start --go` and press `a`.
 
 ---
 
@@ -119,7 +218,7 @@ Copy `.env.example` to `.env`. `.env` is gitignored.
 
 **Anything starting with `EXPO_PUBLIC_` is built into the app and can be read by anyone who has the APK.** Never put passwords, database URLs, or secret keys here. Secrets belong only in the backend.
 
-After changing `.env`, restart the dev server with `npx expo start --clear`.
+After changing `.env`, restart the dev server with `npx expo start --go --clear`.
 
 ---
 
@@ -141,7 +240,8 @@ If the phone still cannot connect, allow port 8000 through Windows Defender Fire
 
 | Command | What it does |
 | --- | --- |
-| `npx expo start` | Start the development server |
+| `npx expo start --go` | Start the development server for Expo Go |
+| `npx expo start` | Start the development server for a development build |
 | `npm run android` | Start and open on Android |
 | `npm run typecheck` | Check TypeScript types (`tsc --noEmit`) |
 | `npx expo lint` | Run ESLint (sets it up the first time) |
@@ -225,7 +325,12 @@ A task is done when its acceptance criteria are met, another member approved the
 | Problem | Fix |
 | --- | --- |
 | `Network request failed` | Wrong `EXPO_PUBLIC_API_URL`, phone on a different Wi-Fi, or firewall blocking port 8000. See [Connecting to the Backend](#connecting-to-the-backend). |
-| `.env` change has no effect | Restart with `npx expo start --clear`. |
+| Expo Go shows "No development build installed" or won't open the project | You started in development build mode. Stop the server and run `npx expo start --go`, or press `s` in the terminal. |
+| Expo Go keeps loading or can't find the server after scanning | Phone and computer are on different networks, or the network blocks devices from seeing each other. Try `npx expo start --go --tunnel`. Note that the tunnel only helps load the app; the phone still needs to reach the backend at `EXPO_PUBLIC_API_URL`. |
+| `EXPO_PUBLIC_API_URL is not set` | You have no `.env` file. Do Step 7 of [Getting Started](#getting-started), then restart with `--clear`. |
+| Phone browser can't open `http://<your-IP>:8000/health` | The backend isn't running, the IP is wrong, or Windows Defender Firewall is blocking port 8000. |
+| Login says the email or password is wrong | Run the seed step in the backend (`python -m app.devtools.seed`). |
+| `.env` change has no effect | Restart with `npx expo start --go --clear`. |
 | Expo Go says the project is incompatible | Update Expo Go from the Play Store; it must support SDK 58. |
 | A package crashes in Expo Go | It has native code. Make a development build with EAS. |
 | Version mismatch warnings | Run `npx expo install --fix`. |
