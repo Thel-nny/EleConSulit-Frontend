@@ -37,7 +37,7 @@ export default function PairDevice() {
   if (!permission.granted) {
     return (
       <View style={styles.center}>
-        <Text style={styles.text}>The camera is needed to scan the device's pairing code.</Text>
+        <Text style={styles.text}>The camera is needed to scan the device&apos;s pairing code.</Text>
         {permission.canAskAgain ? (
           <Button title="Allow camera" onPress={() => void requestPermission()} />
         ) : (
