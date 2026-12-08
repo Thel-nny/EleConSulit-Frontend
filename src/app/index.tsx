@@ -30,7 +30,7 @@ export default function Index() {
   if (me?.role === "LANDLORD") return <Redirect href="/landlord" />;
   if (me?.role === "TENANT") return <Redirect href="/tenant" />;
   if (me?.role === "ADMIN") return <Redirect href="/admin" />;
-  return <Redirect href="/login" />;
+  return <Redirect href="/welcome" />;
 }
 
 const styles = StyleSheet.create({
