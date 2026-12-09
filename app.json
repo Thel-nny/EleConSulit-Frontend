@@ -31,7 +31,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow EleConSulit to use the camera to scan device pairing codes.",
+          "cameraPermission": "Allow EleConSulit to use the camera to scan room QR codes and device pairing codes.",
           "recordAudioAndroid": false
         }
       ],
