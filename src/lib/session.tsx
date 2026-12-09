@@ -11,57 +11,77 @@ import { api, ApiError, setUnauthorizedHandler } from "./api";
 import { clearToken, getToken, isMe, saveToken, type Me } from "./auth";
 
 type SessionContextValue = {
-  /** The logged-in user from GET /v1/me, or null when signed out. */
   me: Me | null;
   isLoading: boolean;
-  /** Set when the session could not be checked (e.g. no connection). Access is NOT granted. */
   error: string | null;
-  /** Re-checks the saved token against GET /v1/me. */
+  signInNotice: string | null;
   reload: () => Promise<void>;
-  /** Throws ApiError(401) for wrong credentials. */
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
+const SESSION_ENDED = "Your session has ended. Please sign in again.";
+const UNSUPPORTED_ACCOUNT =
+  "This account can't be opened in the app. Please sign in with your tenant or landlord account.";
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [me, setMe] = useState<Me | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [signInNotice, setSignInNotice] = useState<string | null>(null);
 
   const signOut = useCallback(async () => {
     await queryClient.cancelQueries();
     await clearToken();
-    queryClient.clear(); // drop cached private data (bills, readings) of this user
+    queryClient.clear(); 
     setMe(null);
     setError(null);
+    setSignInNotice(null);
   }, [queryClient]);
+
+  const loadMe = useCallback(
+    async (token: string | null) => {
+      try {
+        if (!token) {
+          setMe(null);
+          return;
+        }
+        const value = await api<unknown>("/v1/me");
+        if (!isMe(value)) {
+          await clearToken();
+          setMe(null);
+          queryClient.clear();
+          setSignInNotice(UNSUPPORTED_ACCOUNT);
+          return;
+        }
+        setMe(value);
+        setSignInNotice(null);
+      } catch (e) {
+        setMe(null);
+        queryClient.clear();
+        if (e instanceof ApiError && e.status < 500) {
+          await clearToken();
+          setSignInNotice(e.status === 401 ? SESSION_ENDED : UNSUPPORTED_ACCOUNT);
+        } else if (e instanceof ApiError) {
+          setError("EleConSulit couldn't open your account right now. Please try again.");
+        } else {
+          setError("Can't reach EleConSulit. Check your connection and try again.");
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [queryClient],
+  );
 
   const reload = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-    try {
-      if (!(await getToken())) {
-        setMe(null);
-        return;
-      }
-      const value = await api<unknown>("/v1/me");
-      if (!isMe(value)) throw new Error("Unexpected response from the server.");
-      setMe(value);
-    } catch (e) {
-      setMe(null);
-      queryClient.clear();
-      if (e instanceof ApiError && e.status === 401) {
-        await clearToken(); // expired or revoked token: go to login
-      } else {
-        setError("Can't reach EleConSulit. Check your connection and try again.");
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [queryClient]);
+    await loadMe(await getToken());
+  }, [loadMe]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
@@ -77,13 +97,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    setUnauthorizedHandler(() => void signOut());
-    void reload();
+    setUnauthorizedHandler(() => void signOut().then(() => setSignInNotice(SESSION_ENDED)));
+    void getToken().then(loadMe);
     return () => setUnauthorizedHandler(undefined);
-  }, [reload, signOut]);
+  }, [loadMe, signOut]);
 
   return (
-    <SessionContext.Provider value={{ me, isLoading, error, reload, signIn, signOut }}>
+    <SessionContext.Provider value={{ me, isLoading, error, signInNotice, reload, signIn, signOut }}>
       {children}
     </SessionContext.Provider>
   );
