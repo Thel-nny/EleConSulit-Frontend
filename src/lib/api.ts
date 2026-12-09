@@ -14,15 +14,34 @@ function baseUrl(): string {
   return url;
 }
 
-/** Thrown for any non-2xx response. `status` is the HTTP status code. */
+/**
+ * Thrown for any non-2xx response. `status` is the HTTP status code.
+ * `detail` is the backend's message for the user (FastAPI's "detail"), if it sent one,
+ * e.g. "This code has expired. Tap 'Resend code' to get a new one".
+ */
 export class ApiError extends Error {
   constructor(
     public status: number,
-    message = `API request failed (${status})`,
+    public detail: string | null = null,
+    /** Seconds to wait, from the Retry-After header of a 429 response. */
+    public retryAfter: number | null = null,
   ) {
-    super(message);
+    super(detail ?? `API request failed (${status})`);
     this.name = "ApiError";
   }
+}
+
+/** FastAPI sends {"detail": "text"}, or for 422 {"detail": [{"msg": "..."}]}. */
+async function readDetail(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json();
+    const detail = (body as { detail?: unknown } | null)?.detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail) && typeof detail[0]?.msg === "string") return detail[0].msg;
+  } catch {
+    // Not JSON (e.g. a proxy error page): no message to show.
+  }
+  return null;
 }
 
 let onUnauthorized: (() => void) | undefined;
@@ -56,7 +75,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     });
     if (!response.ok) {
       if (response.status === 401 && token) onUnauthorized?.();
-      throw new ApiError(response.status);
+      const retryAfter = Number(response.headers.get("Retry-After"));
+      throw new ApiError(
+        response.status,
+        await readDetail(response),
+        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
+      );
     }
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
