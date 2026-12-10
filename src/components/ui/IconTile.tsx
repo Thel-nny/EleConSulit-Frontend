@@ -7,10 +7,7 @@ export type IconName = ComponentProps<typeof Feather>["name"];
 
 type Props = {
   icon: IconName;
-  /**
-   * tint: pale green + green icon.  neutral: cream + dark icon.
-   * solid: green + yellow icon.  energy: yellow + dark green icon.  warm: peach (warnings).
-   */
+
   tone?: "tint" | "neutral" | "solid" | "energy" | "warm";
   size?: "sm" | "md" | "lg";
   /** Circle instead of a rounded square. */
@@ -23,18 +20,17 @@ const BG = {
   tint: "bg-primary-tint",
   neutral: "bg-tile",
   solid: "bg-primary",
-  energy: "bg-energy",
+  energy: "bg-accent",
   warm: "bg-peach-soft",
 } as const;
 const FG = {
   tint: colors.primary.DEFAULT,
   neutral: colors.ink,
-  solid: colors.energy.DEFAULT,
+  solid: colors.glow.DEFAULT,
   energy: colors.primary.dark,
   warm: colors.danger,
 } as const;
 
-/** A rounded square (or circle) with an icon: home, user, building, mail… */
 export function IconTile({ icon, tone = "tint", size = "md", round = false }: Props) {
   return (
     <View

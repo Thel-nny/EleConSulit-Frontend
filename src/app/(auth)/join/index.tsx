@@ -5,16 +5,12 @@ import { Button } from "../../../components/ui/Button";
 import { OrDivider } from "../../../components/ui/OrDivider";
 import { Rise } from "../../../components/ui/Rise";
 import { Screen } from "../../../components/ui/Screen";
-import { StepProgress } from "../../../components/ui/StepProgress";
+import { StepCable } from "../../../components/ui/StepCable";
+import { SubmeterModel } from "../../../components/ui/SubmeterModel";
+import { colors } from "../../../lib/colors";
 import { parseJoinCode } from "../../../lib/joinCode";
 
-/**
- * Tenant step 1: find the room's submeter.
- *
- * The QR sticker holds eleconsulit://join?code=ABCD2345. When the PHONE's camera
- * scans it, the app opens right here with ?code=…, so that skips straight to the
- * "Room found" check. (The backend builds that link in app/services/joining.py.)
- */
+
 export default function ConnectRoom() {
   const params = useLocalSearchParams<{ code?: string }>();
   const fromLink = params.code ? parseJoinCode(params.code) : null;
@@ -23,42 +19,41 @@ export default function ConnectRoom() {
   return (
     <Screen
       back
-      hero={{
-        eyebrow: "Connect your room",
-        title: "Find your submeter",
-        subtitle: "Scan the QR from your landlord or enter the code assigned to your room.",
-      }}
-      footer={
-        <View className="gap-1 rounded-card border-l-4 border-energy bg-white p-4">
-          <AppText weight="bold" className="text-sm text-ink">
-            Why do we verify this?
-          </AppText>
-          <AppText className="text-sm leading-5 text-muted">
-            It keeps meter readings and billing records connected to the correct property.
-          </AppText>
-        </View>
-      }
+      hero={{ title: "Connect your room", subtitle: "Link your account to the submeter in your room." }}
     >
-      <Rise>
-        <StepProgress step={1} total={2} />
-      </Rise>
-
-      <View className="mt-8 gap-4">
-        <Rise delay={120}>
-          <Button title="Scan QR code" icon="maximize" onPress={() => router.push("/join/scan")} />
-        </Rise>
-        <Rise delay={200}>
-          <OrDivider />
-        </Rise>
-        <Rise delay={280}>
-          <Button
-            title="Enter room code instead"
-            variant="outline"
-            icon="hash"
-            onPress={() => router.push("/join/enter-code")}
-          />
-        </Rise>
+      <View className="-mx-6">
+        <StepCable step={1} />
       </View>
+
+      <Rise delay={120}>
+        <View
+          className="mt-4 gap-3.5 rounded-[26px] border border-line bg-white p-[18px]"
+          style={{
+            shadowColor: colors.primary.dark,
+            shadowOpacity: 0.08,
+            shadowRadius: 30,
+            shadowOffset: { width: 0, height: 10 },
+            elevation: 3,
+          }}
+        >
+          <View className="flex-row items-center gap-3.5">
+            <View className="h-[120px] w-[92px] items-center justify-center overflow-hidden rounded-2xl bg-glow">
+              <SubmeterModel width={74} />
+            </View>
+            <View className="flex-1 gap-1.5">
+              <AppText weight="extrabold" className="text-lg leading-[23px] text-ink">
+                Find the QR sticker on your submeter
+              </AppText>
+              <AppText className="text-[13px] leading-[18px] text-muted">
+                It&apos;s on the front cover, next to the room number.
+              </AppText>
+            </View>
+          </View>
+          <Button title="Scan QR code" icon="maximize" onPress={() => router.push("/join/scan")} />
+          <OrDivider />
+          <Button title="Enter room code" variant="outline" icon="hash" onPress={() => router.push("/join/enter-code")} />
+        </View>
+      </Rise>
     </Screen>
   );
 }

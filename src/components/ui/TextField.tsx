@@ -23,7 +23,7 @@ type Props = Omit<TextInputProps, "secureTextEntry"> & {
 };
 
 /**
- * Underlined field (as in the sign-in design). On focus a green bar charges along
+ * Underlined field (as in the sign-in design). On focus a teal bar charges along
  * the underline from left to right.
  */
 export const TextField = forwardRef<TextInputInstance, Props>(function TextField(
@@ -39,7 +39,7 @@ export const TextField = forwardRef<TextInputInstance, Props>(function TextField
 
   return (
     <View className="gap-1">
-      <AppText weight="bold" className="text-xs uppercase tracking-wider text-muted">
+      <AppText weight="bold" className="text-xs text-muted">
         {label}
       </AppText>
       <View className="h-12 flex-row items-center gap-3">
@@ -74,7 +74,7 @@ export const TextField = forwardRef<TextInputInstance, Props>(function TextField
           </Pressable>
         ) : null}
       </View>
-      {/* Underline: grey (red on error), with the green focus bar on top. */}
+      {/* Underline: grey (red on error), with the teal focus bar on top. */}
       <View className={`h-0.5 w-full ${error ? "bg-danger" : "bg-line"}`}>
         <Animated.View style={[{ height: 2, backgroundColor: colors.primary.DEFAULT }, bar]} />
       </View>

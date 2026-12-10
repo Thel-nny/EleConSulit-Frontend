@@ -1,22 +1,15 @@
-import { Feather } from "@expo/vector-icons";
 import { Pressable, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { colors } from "../../lib/colors";
 import { AppText } from "./AppText";
-import { IconTile, type IconName } from "./IconTile";
 
 type Props = {
-  icon: IconName;
   title: string;
   description: string;
   onPress: () => void;
 };
 
-/**
- * The "I'm a tenant" / "I'm a landlord" cards. A yellow "live wire" strip on the
- * left edge, and the card squeezes slightly when pressed.
- */
-export function RoleCard({ icon, title, description, onPress }: Props) {
+export function RoleCard({ title, description, onPress }: Props) {
   const scale = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
@@ -29,24 +22,28 @@ export function RoleCard({ icon, title, description, onPress }: Props) {
         accessibilityRole="button"
         accessibilityLabel={title}
         accessibilityHint={description}
-        className="flex-row items-center gap-4 overflow-hidden rounded-card border border-line bg-white p-4 pl-5 active:bg-primary-tint"
+        className="flex-row items-center gap-3.5 rounded-[18px] border border-line bg-white px-4 py-3.5"
         style={{
           shadowColor: colors.primary.dark,
           shadowOpacity: 0.06,
-          shadowRadius: 10,
-          shadowOffset: { width: 0, height: 4 },
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 6 },
           elevation: 2,
         }}
       >
-        <View className="absolute bottom-0 left-0 top-0 w-1.5 bg-energy" />
-        <IconTile icon={icon} tone="solid" />
-        <View className="flex-1 gap-1">
-          <AppText weight="bold" className="text-base text-ink">
-            {title}
-          </AppText>
-          <AppText className="text-sm leading-5 text-muted">{description}</AppText>
-        </View>
-        <Feather name="chevron-right" size={20} color={colors.primary.DEFAULT} />
+        {({ pressed }) => (
+          <>
+            <View className="h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-primary">
+              {pressed ? <View className="h-3 w-3 rounded-full bg-primary" /> : null}
+            </View>
+            <View className="flex-1 gap-0.5">
+              <AppText weight="extrabold" className="text-base text-ink">
+                {title}
+              </AppText>
+              <AppText className="text-[13px] leading-[18px] text-muted">{description}</AppText>
+            </View>
+          </>
+        )}
       </Pressable>
     </Animated.View>
   );

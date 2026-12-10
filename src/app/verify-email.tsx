@@ -7,23 +7,18 @@ import { CodeInput } from "../components/ui/CodeInput";
 import { IconTile } from "../components/ui/IconTile";
 import { Rise } from "../components/ui/Rise";
 import { Screen } from "../components/ui/Screen";
+import { StepCable } from "../components/ui/StepCable";
 import { ApiError } from "../lib/api";
 import { errorMessage, RESEND_SECONDS } from "../lib/forms";
 import { useCountdown } from "../lib/useCountdown";
 import { useSession } from "../lib/session";
 
-/**
- * Enter the 6-digit code emailed at sign-up. Outside the (auth) group because the
- * user is already signed in (has a token); the backend refuses every data endpoint
- * until this succeeds. In development the code is printed in the uvicorn terminal.
- */
 export default function VerifyEmail() {
   const { me, isLoading, verifyEmail, resendCode, signOut } = useSession();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  // A code was just sent at sign-up, so start with the cooldown running.
   const { left: wait, restart: setWait } = useCountdown(RESEND_SECONDS);
 
   if (isLoading) return null;
@@ -35,8 +30,6 @@ export default function VerifyEmail() {
     setError("");
     setNotice("");
     try {
-      // Reloads /v1/me. me.email_verified becomes true, so the <Redirect> above
-      // sends the user to "/" and index.tsx opens their role's home.
       await verifyEmail(digits);
     } catch (e) {
       setError(errorMessage(e)); // e.g. "That code is not right…" or "This code has expired…"
@@ -83,6 +76,12 @@ export default function VerifyEmail() {
         </>
       }
     >
+      {/* Verifying the email is a tenant's last join step. */}
+      {me.role === "TENANT" ? (
+        <View className="-mx-6 mb-2">
+          <StepCable step={3} />
+        </View>
+      ) : null}
       <Rise>
         <View className="flex-row items-center gap-4">
           <IconTile icon="mail" tone="energy" />

@@ -8,11 +8,7 @@ export default function LandlordSignUp() {
   return (
     <SignUpScreen
       onSubmit={registerLandlord}
-      hero={{
-        eyebrow: "For landlords",
-        title: "Sign Up",
-        subtitle: "Add your properties, pair submeters, and bill tenants fairly.",
-      }}
+      dome={{ title: "Welcome!", subtitle: "Meter every room and bill tenants fairly." }}
     />
   );
 }

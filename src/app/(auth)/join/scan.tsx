@@ -133,7 +133,7 @@ export default function ScanRoomQr() {
             hitSlop={8}
             className="self-center"
           >
-            <AppText weight="bold" className="text-sm text-energy underline">
+            <AppText weight="bold" className="text-sm text-glow underline">
               Enter room code instead
             </AppText>
           </Pressable>

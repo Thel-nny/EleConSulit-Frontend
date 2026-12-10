@@ -4,11 +4,10 @@ import { View } from "react-native";
 import { Button } from "../../../components/ui/Button";
 import { Rise } from "../../../components/ui/Rise";
 import { Screen } from "../../../components/ui/Screen";
-import { StepProgress } from "../../../components/ui/StepProgress";
+import { StepCable } from "../../../components/ui/StepCable";
 import { TextField } from "../../../components/ui/TextField";
 import { parseJoinCode } from "../../../lib/joinCode";
 
-/** Typing the code printed under the QR (e.g. ABCD-2345) instead of scanning. */
 export default function EnterCode() {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -33,11 +32,11 @@ export default function EnterCode() {
       }}
       footer={<Button title="Find my room" onPress={next} disabled={!text.trim()} />}
     >
-      <Rise>
-        <StepProgress step={1} total={2} />
-      </Rise>
+      <View className="-mx-6">
+        <StepCable step={1} />
+      </View>
 
-      <View className="mt-8">
+      <View className="mt-4">
         <Rise delay={120}>
           <TextField
             label="Room code"

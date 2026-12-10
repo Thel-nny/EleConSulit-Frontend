@@ -18,13 +18,6 @@ export function errorMessage(e: unknown): string {
   return OFFLINE_MESSAGE; // fetch failed: no connection, timeout, wrong API URL
 }
 
-/** "Juan Dela Cruz" -> first "Juan", last "Dela Cruz". The backend needs both. */
-export function splitFullName(fullName: string): { first: string; last: string } | null {
-  const parts = fullName.trim().split(/\s+/);
-  if (parts.length < 2) return null;
-  return { first: parts[0], last: parts.slice(1).join(" ") };
-}
-
 /** Same light check as the backend; the emailed code proves the address is real. */
 export function isEmail(email: string): boolean {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
@@ -35,11 +28,12 @@ export const MIN_PASSWORD = 8;
 /** The backend's wait between emailed codes (RESEND_COOLDOWN in app/services/accounts.py). */
 export const RESEND_SECONDS = 60;
 
-export type SignUpErrors = Partial<Record<"name" | "email" | "mobile" | "password" | "terms", string>>;
+export type SignUpErrors = Partial<Record<"firstName" | "lastName" | "email" | "mobile" | "password" | "terms", string>>;
 
 /** Returns one message per field that is wrong; an empty object means the form is OK. */
 export function checkSignUp(form: {
-  fullName: string;
+  firstName: string;
+  lastName: string;
   email: string;
   /** Optional: empty is fine, anything else must be a Philippine mobile number. */
   mobile: string;
@@ -47,7 +41,8 @@ export function checkSignUp(form: {
   agreed: boolean;
 }): SignUpErrors {
   const errors: SignUpErrors = {};
-  if (!splitFullName(form.fullName)) errors.name = "Enter your first and last name.";
+  if (!form.firstName.trim()) errors.firstName = "Enter your first name.";
+  if (!form.lastName.trim()) errors.lastName = "Enter your last name.";
   if (!isEmail(form.email)) errors.email = "Enter a valid email address.";
   if (form.mobile.trim() && !normalizeMobile(form.mobile)) errors.mobile = MOBILE_HINT;
   if (form.password.length < MIN_PASSWORD) {

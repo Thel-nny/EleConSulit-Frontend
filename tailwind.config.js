@@ -16,8 +16,8 @@ module.exports = {
     extend: {
       colors,
       borderRadius: {
-        field: "12px",
-        card: "16px",
+        field: "14px",
+        card: "24px",
       },
     },
   },

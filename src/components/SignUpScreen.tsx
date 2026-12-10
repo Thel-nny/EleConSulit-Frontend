@@ -2,34 +2,25 @@ import { router } from "expo-router";
 import { useRef, useState, type ReactNode } from "react";
 import { View, type TextInputInstance } from "react-native";
 import { ApiError } from "../lib/api";
-import { checkSignUp, errorMessage, splitFullName, type SignUpErrors } from "../lib/forms";
+import { checkSignUp, errorMessage, type SignUpErrors } from "../lib/forms";
 import { normalizeMobile } from "../lib/phone";
 import type { SignUpForm } from "../lib/session";
 import { AppText } from "./ui/AppText";
 import { Button } from "./ui/Button";
 import { Checkbox } from "./ui/Checkbox";
-import type { HeroProps } from "./ui/EnergyHeader";
-import { Rise } from "./ui/Rise";
 import { Screen } from "./ui/Screen";
 import { TextField } from "./ui/TextField";
 
 type Props = {
-  /** The green header's text. Differs for tenant and landlord. */
-  hero: HeroProps;
-  /** Shown above the fields, e.g. the tenant's step battery. */
+  dome: { title: string; subtitle?: string };
   intro?: ReactNode;
   backTo?: "/welcome" | "/join";
-  /** Sends the form to the backend. Throws ApiError on failure. */
   onSubmit: (form: SignUpForm) => Promise<void>;
 };
 
-/**
- * The "Create your account" form, shared by tenants (after the room is found) and
- * landlords. On success it goes to "/", and src/app/index.tsx sends the new
- * (unverified) user to /verify-email.
- */
-export function SignUpScreen({ hero, intro, backTo, onSubmit }: Props) {
-  const [fullName, setFullName] = useState("");
+export function SignUpScreen({ dome, intro, backTo, onSubmit }: Props) {
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
@@ -38,23 +29,23 @@ export function SignUpScreen({ hero, intro, backTo, onSubmit }: Props) {
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const lastNameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
   const mobileRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
 
   async function submit() {
     if (busy) return;
-    const found = checkSignUp({ fullName, email, mobile, password, agreed });
+    const found = checkSignUp({ firstName, lastName, email, mobile, password, agreed });
     setErrors(found);
     setFormError("");
     if (Object.keys(found).length > 0) return;
 
-    const name = splitFullName(fullName)!; // checkSignUp made sure it splits
     setBusy(true);
     try {
       await onSubmit({
-        first_name: name.first,
-        last_name: name.last,
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
         email: email.trim(),
         password,
         accepted_terms: agreed,
@@ -78,34 +69,46 @@ export function SignUpScreen({ hero, intro, backTo, onSubmit }: Props) {
     <Screen
       back
       backTo={backTo}
-      hero={hero}
+      dome={dome}
       footer={<Button title="Create account" onPress={() => void submit()} loading={busy} />}
     >
-      <Rise>
-        {intro}
-        <AppText weight="extrabold" className={`text-center text-2xl text-primary ${intro ? "mt-5" : ""}`}>
-          Hey, welcome!
-        </AppText>
-      </Rise>
+      {intro}
 
-      <View className="mt-6 gap-6">
-        <TextField
-          label="Full name"
-          icon="user"
-          placeholder="Juan Dela Cruz"
-          autoCapitalize="words"
-          autoComplete="name"
-          textContentType="name"
-          returnKeyType="next"
-          value={fullName}
-          onChangeText={setFullName}
-          onSubmitEditing={() => emailRef.current?.focus()}
-          error={errors.name}
-        />
+      <View className={`gap-5 ${intro ? "mt-2" : "mt-1"}`}>
+        <View className="flex-row gap-4">
+          <View className="flex-1">
+            <TextField
+              label="First name"
+              placeholder="Juan"
+              autoCapitalize="words"
+              autoComplete="given-name"
+              textContentType="givenName"
+              returnKeyType="next"
+              value={firstName}
+              onChangeText={setFirstName}
+              onSubmitEditing={() => lastNameRef.current?.focus()}
+              error={errors.firstName}
+            />
+          </View>
+          <View className="flex-1">
+            <TextField
+              ref={lastNameRef}
+              label="Last name"
+              placeholder="Dela Cruz"
+              autoCapitalize="words"
+              autoComplete="family-name"
+              textContentType="familyName"
+              returnKeyType="next"
+              value={lastName}
+              onChangeText={setLastName}
+              onSubmitEditing={() => emailRef.current?.focus()}
+              error={errors.lastName}
+            />
+          </View>
+        </View>
         <TextField
           ref={emailRef}
           label="Email address"
-          icon="mail"
           placeholder="juan@example.com"
           autoCapitalize="none"
           autoComplete="email"
@@ -121,7 +124,6 @@ export function SignUpScreen({ hero, intro, backTo, onSubmit }: Props) {
           <TextField
             ref={mobileRef}
             label="Mobile number (optional)"
-            icon="smartphone"
             placeholder="0917 123 4567"
             autoComplete="tel"
             keyboardType="phone-pad"
@@ -141,7 +143,6 @@ export function SignUpScreen({ hero, intro, backTo, onSubmit }: Props) {
         <TextField
           ref={passwordRef}
           label="Password"
-          icon="lock"
           placeholder="At least 8 characters"
           secure
           autoCapitalize="none"

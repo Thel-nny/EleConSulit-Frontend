@@ -7,14 +7,13 @@ import { PulseBolt } from "../../../components/ui/EnergyHeader";
 import { IconTile } from "../../../components/ui/IconTile";
 import { Rise } from "../../../components/ui/Rise";
 import { Screen } from "../../../components/ui/Screen";
-import { StepProgress } from "../../../components/ui/StepProgress";
+import { StepCable } from "../../../components/ui/StepCable";
 import { ApiError } from "../../../lib/api";
 import { colors } from "../../../lib/colors";
 import { errorMessage } from "../../../lib/forms";
 import { formatJoinCode, parseJoinCode } from "../../../lib/joinCode";
 import { useRoomPreview } from "../../../lib/roomPreview";
 
-/** Asks the backend which room the code belongs to, before sign-up. */
 export default function RoomFound() {
   const params = useLocalSearchParams<{ code?: string }>();
   const code = params.code ? parseJoinCode(params.code) : null;
@@ -52,9 +51,11 @@ export default function RoomFound() {
           </>
         }
       >
-        <StepProgress step={1} total={2} />
+        <View className="-mx-6">
+        <StepCable step={1} />
+      </View>
         <Rise delay={100}>
-          <View className="mt-8 items-center gap-4">
+          <View className="mt-4 items-center gap-4">
             <IconTile icon="alert-circle" tone="warm" size="lg" round />
             <AppText className="text-center text-[15px] leading-[22px] text-muted" accessibilityRole="alert">
               {notFound
@@ -79,10 +80,12 @@ export default function RoomFound() {
         />
       }
     >
-      <StepProgress step={1} total={2} />
-      <View className="mt-10 items-center gap-4">
+      <View className="-mx-6">
+        <StepCable step={1} />
+      </View>
+      <View className="mt-4 items-center gap-4">
         <Animated.View entering={ZoomIn.springify().delay(150)}>
-          <View className="items-center justify-center rounded-full bg-lime-soft p-4">
+          <View className="items-center justify-center rounded-full bg-accent-soft p-4">
             <IconTile icon="check" tone="solid" size="lg" round />
           </View>
         </Animated.View>
