@@ -14,11 +14,6 @@ import { errorMessage } from "../../lib/forms";
 import type { JoinRequest } from "../../lib/joinRequests";
 import { useSession } from "../../lib/session";
 
-/**
- * Tenant home. After sign-up the landlord still has to approve the join request,
- * so this shows where that stands (GET /v1/join-requests/mine, newest first).
- * The usage dashboard from the mockup goes here once a room is approved.
- */
 export default function TenantHome() {
   const { me, signOut } = useSession();
   const requests = useQuery({

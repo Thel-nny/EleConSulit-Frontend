@@ -10,7 +10,6 @@ import { ApiError } from "../../lib/api";
 import { errorMessage } from "../../lib/forms";
 import { useSession } from "../../lib/session";
 
-/** Login for every role. Where the user lands is decided by src/app/index.tsx. */
 export default function LoginScreen() {
   const { signIn, signInNotice } = useSession();
   const [email, setEmail] = useState("");
@@ -26,7 +25,7 @@ export default function LoginScreen() {
     try {
       await signIn(email, password);
       setPassword("");
-      router.replace("/"); // index.tsx sends the user to /verify-email or their role's home
+      router.replace("/");
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 401 ? "Incorrect email or password." : errorMessage(e),

@@ -5,15 +5,7 @@ import { Button } from "../components/ui/Button";
 import { colors } from "../lib/colors";
 import { useSession } from "../lib/session";
 
-/**
- * Shows nothing itself: the ONE place that decides where a user goes.
- *   signed out          -> /welcome
- *   session ended, or account can't be opened -> /login (with a notice)
- *   email not verified  -> /verify-email
- *   recovery mobile waiting for its texted code (given at sign-up) -> /recovery-mobile
- *   otherwise           -> their role's home
- * Screens go to "/" after login, sign-up and verification, and this sends them on.
- */
+
 export default function Index() {
   const { me, isLoading, error, signInNotice, reload, signOut } = useSession();
 
@@ -25,7 +17,6 @@ export default function Index() {
     );
   }
 
-  // Could not check the session (offline, server error). Do NOT grant access.
   if (error) {
     return (
       <View className="flex-1 items-center justify-center gap-4 bg-surface p-6">
