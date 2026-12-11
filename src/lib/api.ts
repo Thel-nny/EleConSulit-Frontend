@@ -14,26 +14,36 @@ function baseUrl(): string {
   return url;
 }
 
-/** Thrown for any non-2xx response. `status` is the HTTP status code. */
+
 export class ApiError extends Error {
   constructor(
     public status: number,
-    message = `API request failed (${status})`,
+    public detail: string | null = null,
+    public retryAfter: number | null = null,
   ) {
-    super(message);
+    super(detail ?? `API request failed (${status})`);
     this.name = "ApiError";
   }
 }
 
+async function readDetail(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json();
+    const detail = (body as { detail?: unknown } | null)?.detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail) && typeof detail[0]?.msg === "string") return detail[0].msg;
+  } catch {
+  }
+  return null;
+}
+
 let onUnauthorized: (() => void) | undefined;
 
-/** session.tsx registers this so any 401 (expired token) signs the user out. */
 export function setUnauthorizedHandler(fn?: () => void) {
   onUnauthorized = fn;
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  // Only relative paths, so a token is never sent to another host.
   if (!path.startsWith("/") || path.startsWith("//")) {
     throw new Error("api() needs a relative path like /v1/me");
   }
@@ -44,7 +54,6 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (typeof init.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  // For FormData (photo uploads) do NOT set Content-Type: fetch adds the boundary.
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -56,7 +65,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     });
     if (!response.ok) {
       if (response.status === 401 && token) onUnauthorized?.();
-      throw new ApiError(response.status);
+      const retryAfter = Number(response.headers.get("Retry-After"));
+      throw new ApiError(
+        response.status,
+        await readDetail(response),
+        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
+      );
     }
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
