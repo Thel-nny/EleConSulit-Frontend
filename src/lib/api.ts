@@ -1,28 +1,36 @@
 import { getToken } from "./auth";
 
-/** Every backend call goes through api(). Screens never call fetch directly. */
-
 const TIMEOUT_MS = 15_000;
 
 function baseUrl(): string {
   const url = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, "");
   if (!url) throw new Error("EXPO_PUBLIC_API_URL is not set. Copy .env.example to .env.");
-  // http:// is allowed only in development (backend on your LAN). Release builds need https://.
   if (!url.startsWith("https://") && !(__DEV__ && url.startsWith("http://"))) {
     throw new Error("EXPO_PUBLIC_API_URL must use https:// outside development.");
   }
   return url;
 }
 
-/** Thrown for any non-2xx response. `status` is the HTTP status code. */
 export class ApiError extends Error {
   constructor(
     public status: number,
-    message = `API request failed (${status})`,
+    public detail: string | null = null,
+    public retryAfter: number | null = null,
   ) {
-    super(message);
+    super(detail ?? `API request failed (${status})`);
     this.name = "ApiError";
   }
+}
+
+async function readDetail(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json();
+    const detail = (body as { detail?: unknown } | null)?.detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail) && typeof detail[0]?.msg === "string") return detail[0].msg;
+  } catch {
+  }
+  return null;
 }
 
 let onUnauthorized: (() => void) | undefined;
@@ -56,7 +64,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     });
     if (!response.ok) {
       if (response.status === 401 && token) onUnauthorized?.();
-      throw new ApiError(response.status);
+      const retryAfter = Number(response.headers.get("Retry-After"));
+      throw new ApiError(
+        response.status,
+        await readDetail(response),
+        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
+      );
     }
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;

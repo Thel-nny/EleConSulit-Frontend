@@ -8,21 +8,18 @@ import type { IconName } from "./IconTile";
 type Props = {
   title: string;
   onPress: () => void;
-  /** primary: green, the main action. energy: yellow, to stand out. outline: bordered. */
   variant?: "primary" | "energy" | "outline";
   icon?: IconName;
-  /** Shows a spinner and blocks taps (e.g. while waiting for the server). */
   loading?: boolean;
   disabled?: boolean;
 };
 
 const STYLE = {
   primary: { box: "bg-primary active:bg-primary-dark", text: "text-white", fg: colors.white },
-  energy: { box: "bg-energy", text: "text-ink", fg: colors.ink },
-  outline: { box: "border-2 border-primary bg-transparent active:bg-primary-tint", text: "text-primary", fg: colors.primary.DEFAULT },
+  energy: { box: "bg-accent", text: "text-ink", fg: colors.ink },
+  outline: { box: "border-[1.5px] border-primary bg-white active:bg-primary-tint", text: "text-primary", fg: colors.primary.DEFAULT },
 } as const;
 
-/** Full-width button that squeezes slightly when pressed. */
 export function Button({ title, onPress, variant = "primary", icon, loading, disabled }: Props) {
   const inactive = disabled || loading;
   const s = STYLE[variant];
@@ -39,7 +36,7 @@ export function Button({ title, onPress, variant = "primary", icon, loading, dis
         accessibilityRole="button"
         accessibilityLabel={title}
         accessibilityState={{ disabled: !!inactive, busy: !!loading }}
-        className={`h-14 flex-row items-center justify-center rounded-field px-5 ${s.box} ${inactive ? "opacity-50" : ""}`}
+        className={`h-14 flex-row items-center justify-center rounded-full px-6 ${s.box} ${inactive ? "opacity-50" : ""}`}
       >
         {loading ? (
           <ActivityIndicator color={s.fg} />

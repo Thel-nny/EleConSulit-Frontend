@@ -1,23 +1,19 @@
 import { Feather } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { RoleGuard } from "../../components/RoleGuard";
-import { colors } from "../../lib/colors";
+import { tabScreenOptions } from "../../lib/tabs";
 
 export default function TenantLayout() {
   return (
     <RoleGuard role="TENANT">
-      <Tabs screenOptions={{ tabBarActiveTintColor: colors.primary.DEFAULT }}>
+      <Tabs screenOptions={tabScreenOptions}>
         <Tabs.Screen
           name="index"
-          options={{ title: "Home", tabBarIcon: (props) => TabIcon("home", props) }}
+          options={{ title: "Home", headerShown: false, tabBarIcon: (props) => TabIcon("home", props) }}
         />
         <Tabs.Screen
           name="bills"
-          options={{
-            title: "Bills",
-            headerShown: false,
-            tabBarIcon: (props) => TabIcon("file-text", props),
-          }}
+          options={{ title: "Bills", headerShown: false, tabBarIcon: (props) => TabIcon("file-text", props) }}
         />
       </Tabs>
     </RoleGuard>

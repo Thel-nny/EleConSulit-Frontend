@@ -1,25 +1,33 @@
 /**
  * The app's colors, in one place. Used two ways:
- *  - tailwind.config.js turns them into classes: bg-primary, text-muted, bg-energy…
+ *  - tailwind.config.js turns them into classes: bg-primary, text-muted, bg-accent…
  *  - components import them where a real color value is needed (icon colors, SVG
  *    fills, placeholderTextColor, ActivityIndicator): those props don't take className.
  * Plain CommonJS so tailwind.config.js can require() it.
  *
- * Palette: deep green (trust, the brand), energy yellow (power, highlights),
- * lime (live signal), peach (warm accent), on a cream page.
+ * Palette (cyan scale): Deep Cyan #003B46 · Rich Teal #07575B · Light Cyan #66A5AD
+ * · Pale Cyan #C4DFE6 · Icy Teal #F1F8F9. Peach and danger stay warm on purpose:
+ * warnings and errors must not blend into the brand.
+ *
+ * Contrast (WCAG): every text pair below is ≥ 4.5:1 except `faint` (4.2:1, footers
+ * only). On the Deep Cyan header use `glow` for text; `accent` there is shapes only.
  */
 const colors = {
-  primary: { DEFAULT: "#365E4F", dark: "#264538", tint: "#E3ECE5" },
-  energy: { DEFAULT: "#F4BE18", soft: "#FCEFC4" }, // yellow: bolts, the waveform, highlights
-  lime: { DEFAULT: "#A8D25C", soft: "#EDF5DE" }, // the live trace along the header edge
+  primary: {
+    DEFAULT: "#07575B", // Rich Teal: buttons, links, icons
+    dark: "#003B46", // Deep Cyan: the header, pressed buttons
+    tint: "#C4DFE6", // Pale Cyan: pressed cards, pale icon tiles
+  },
+  accent: { DEFAULT: "#66A5AD", soft: "#E3F0F3" }, // Light Cyan: bolts, card strips, progress
+  glow: { DEFAULT: "#C4DFE6", soft: "#DCEDF1" }, // Pale Cyan: text and the live trace on the dark header
   peach: { DEFAULT: "#F7B292", soft: "#FDE9DF" }, // warm accent: warnings, declined
-  ink: "#1D2A24", // headlines
-  body: "#3C4A43", // supporting text on cards
-  muted: "#5E6B65", // body text
-  faint: "#86918B", // footers, placeholders
-  line: "#E0DBD2", // borders, underlines
-  surface: "#F9F6F1", // page background (cream)
-  tile: "#EFEAE1", // square behind icons
+  ink: "#01262D", // headlines
+  body: "#23454B", // supporting text on cards
+  muted: "#46666C", // body text
+  faint: "#5E7C82", // footers, placeholders
+  line: "#CFE3E8", // borders, underlines
+  surface: "#F1F8F9", // page background (Icy Teal)
+  tile: "#E1EFF2", // square behind icons
   danger: "#B3361A",
   white: "#FFFFFF",
 };

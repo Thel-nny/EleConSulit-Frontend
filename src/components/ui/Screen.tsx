@@ -4,25 +4,21 @@ import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../../lib/colors";
+import { DomeHeader } from "./DomeHeader";
 import { EnergyHeader, type HeroProps } from "./EnergyHeader";
 
 type Props = {
   children: ReactNode;
-  /** The dark green energy header with title (see EnergyHeader). */
   hero?: HeroProps;
-  /** ← button: inside the hero, or at the top when there is none. */
+  dome?: { title: string; subtitle?: string };
   back?: boolean;
-  /** Where ← goes when there is no screen to go back to (opened from a link). */
   backTo?: "/welcome" | "/join";
-  /** Pinned to the bottom, above the keyboard (e.g. "Create account"). */
   footer?: ReactNode;
 };
 
-/**
- * Page wrapper for every screen: safe area (notch, home bar), cream background,
- * scrolling for small phones, and keeps inputs and the footer above the keyboard.
- */
-export function Screen({ children, hero, back, backTo = "/welcome", footer }: Props) {
+
+export function Screen({ children, hero, dome, back, backTo = "/welcome", footer }: Props) {
+  const header = !!(hero || dome);
   const insets = useSafeAreaInsets();
 
   function goBack() {
@@ -36,14 +32,15 @@ export function Screen({ children, hero, back, backTo = "/welcome", footer }: Pr
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingTop: hero ? 0 : insets.top + 12 }}
+        contentContainerStyle={{ flexGrow: 1, paddingTop: header ? 0 : insets.top + 12 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         bounces={false}
       >
+        {dome ? <DomeHeader {...dome} onBack={back ? goBack : undefined} /> : null}
         {hero ? <EnergyHeader {...hero} onBack={back ? goBack : undefined} /> : null}
-        <View className="flex-1 px-6 pb-6">
-          {back && !hero ? (
+        <View className={`flex-1 px-6 pb-6 ${hero ? "pt-5" : ""}`}>
+          {back && !header ? (
             <Pressable
               onPress={goBack}
               accessibilityRole="button"

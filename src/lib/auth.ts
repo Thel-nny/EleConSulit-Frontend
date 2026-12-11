@@ -11,6 +11,12 @@ export type Me = {
   display_name: string;
   email: string;
   role: Role;
+  /** False right after sign-up, until the 6-digit emailed code is entered. */
+  email_verified: boolean;
+  /** Verified number for password recovery by SMS (+639XXXXXXXXX), or null. */
+  mobile?: string | null;
+  /** A number given at sign-up (or later) whose texted code hasn't been entered yet. */
+  mobile_pending?: string | null;
 };
 
 const ROLES: readonly Role[] = ["LANDLORD", "TENANT", "ADMIN"];
@@ -22,6 +28,7 @@ export function isMe(value: unknown): value is Me {
   return (
     typeof v.id === "string" &&
     typeof v.display_name === "string" &&
+    typeof v.email_verified === "boolean" &&
     typeof v.role === "string" &&
     (ROLES as readonly string[]).includes(v.role)
   );
