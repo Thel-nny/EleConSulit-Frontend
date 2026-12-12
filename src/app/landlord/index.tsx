@@ -1,5 +1,5 @@
-import { RoleHome } from "../../components/RoleHome";
+import { Redirect } from "expo-router";
 
-export default function LandlordDashboard() {
-  return <RoleHome title="Landlord dashboard" />;
+export default function LandlordIndex() {
+  return <Redirect href="/landlord/landlord-home" />;
 }

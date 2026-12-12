@@ -25,7 +25,7 @@ export default function LoginScreen() {
     try {
       await signIn(email, password);
       setPassword("");
-      router.replace("/");
+      router.replace("/landlord/landlord-home");
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 401 ? "Incorrect email or password." : errorMessage(e),
