@@ -2,8 +2,8 @@ import { Feather } from "@expo/vector-icons";
 import { usePathname, useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppText } from "../../components/ui/AppText";
-import { colors } from "../../lib/colors";
+import { AppText } from "./ui/AppText";
+import { colors } from "../lib/colors";
 
 const tabs = [
   { label: "Home", route: "/landlord/landlord-home", icon: "home" },

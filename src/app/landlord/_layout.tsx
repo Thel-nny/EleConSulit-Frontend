@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { RoleGuard } from "../../components/RoleGuard";
-import { LandlordBottomNavBar } from "./bottom-nav-bar";
+import { LandlordBottomNavBar } from "../../components/LandlordBottomNavBar";
 
 export default function LandlordLayout() {
   return (

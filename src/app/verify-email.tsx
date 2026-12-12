@@ -57,7 +57,10 @@ export default function VerifyEmail() {
 
   return (
     <Screen
-      hero={{ eyebrow: "Verify your email", title: "Check your inbox" }}
+      hero={{
+        eyebrow: "Verify your email",
+        title: "Check your inbox",
+      }}
       footer={
         <>
           <Button
