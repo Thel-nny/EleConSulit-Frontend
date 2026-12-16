@@ -104,8 +104,8 @@ export function PulseBolt() {
   }, [pulse, reduceMotion]);
 
   const ring = useAnimatedStyle(() => ({
-    opacity: 0.55 * (1 - pulse.value),
-    transform: [{ scale: 1 + pulse.value * 0.7 }],
+    opacity: 0.35 * (1 - pulse.value),
+    transform: [{ scale: 1 + pulse.value * 0.25 }],
   }));
 
   return (

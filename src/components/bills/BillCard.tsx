@@ -31,7 +31,7 @@ export function BillCard({ bill, onPress }: { bill: Bill; onPress: () => void })
       accessibilityLabel={`${FormatBillMonth(bill)} bill, ${FormatPeso(bill.total_amount)}`}
       className="flex-row items-center gap-4 overflow-hidden rounded-card border border-line bg-white p-4 active:bg-primary-tint"
     >
-      {owed ? <View className="absolute bottom-0 left-0 top-0 w-1.5 bg-energy" /> : null}
+      {owed ? <View className="absolute bottom-0 left-0 top-0 w-1.5 bg-accent" /> : null}
       <View className="flex-1 gap-1.5">
         <AppText weight="bold" className="text-base text-ink">
           {FormatBillMonth(bill)}
