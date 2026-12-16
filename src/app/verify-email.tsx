@@ -1,4 +1,4 @@
-import { Redirect } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { AppText } from "../components/ui/AppText";
@@ -31,6 +31,7 @@ export default function VerifyEmail() {
     setNotice("");
     try {
       await verifyEmail(digits);
+      if (me?.role === "LANDLORD") router.replace("/landlord/landlord-home");
     } catch (e) {
       setError(errorMessage(e)); // e.g. "That code is not right…" or "This code has expired…"
       setCode("");
@@ -56,7 +57,10 @@ export default function VerifyEmail() {
 
   return (
     <Screen
-      hero={{ eyebrow: "Verify your email", title: "Check your inbox" }}
+      hero={{
+        eyebrow: "Verify your email",
+        title: "Check your inbox",
+      }}
       footer={
         <>
           <Button

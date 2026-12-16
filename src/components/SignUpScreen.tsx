@@ -52,7 +52,7 @@ export function SignUpScreen({ dome, intro, backTo, onSubmit }: Props) {
         ...(mobile.trim() ? { mobile: normalizeMobile(mobile)! } : {}), // checkSignUp made sure it's valid
       });
       setPassword("");
-      router.replace("/");
+      router.replace("/verify-email");
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.detail?.includes("number")) {
         setErrors({ mobile: "This number is already used by another account." });
