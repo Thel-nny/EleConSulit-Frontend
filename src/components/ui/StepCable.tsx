@@ -6,7 +6,6 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
@@ -24,16 +23,11 @@ type Props = {
 };
 
 const SIZES = {
-  lg: { top: 24, sag: 110, cable: 5, node: 24, ring: 4, idle: 22, halo: 34, font: 20, height: 152 },
-  sm: { top: 22, sag: 42, cable: 4, node: 16, ring: 3, idle: 14, halo: 24, font: 14, height: 76 },
+  lg: { top: 24, sag: 110, cable: 5, node: 24, ring: 4, idle: 22, halo: 30, font: 20, height: 152 },
+  sm: { top: 22, sag: 42, cable: 4, node: 16, ring: 3, idle: 14, halo: 20, font: 14, height: 76 },
 } as const;
 
-const HALF = 900;
-const BOLTS = [
-  { dx: -33.5, dy: -31, rotate: -28, delay: 0 },
-  { dx: 0, dy: -50, rotate: 0, delay: 300 },
-  { dx: 33.5, dy: -31, rotate: 28, delay: 600 },
-] as const;
+const HALF = 1400;
 
 export function StepCable({ step, labels = JOIN_STEPS, size = "lg" }: Props) {
   const { width } = useWindowDimensions();
@@ -62,10 +56,10 @@ export function StepCable({ step, labels = JOIN_STEPS, size = "lg" }: Props) {
   }, [pulse, reduceMotion]);
 
   const halo = useAnimatedStyle(() => ({
-    opacity: 0.2 + 0.4 * pulse.value,
-    transform: [{ scale: 0.92 + 0.4 * pulse.value }],
+    opacity: 0.15 + 0.2 * pulse.value,
+    transform: [{ scale: 0.95 + 0.12 * pulse.value }],
   }));
-  const beat = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.09 * pulse.value }] }));
+  const beat = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.03 * pulse.value }] }));
 
   return (
     <View
@@ -95,11 +89,6 @@ export function StepCable({ step, labels = JOIN_STEPS, size = "lg" }: Props) {
                 ]}
               />
             ) : null}
-            {active && size === "lg"
-              ? BOLTS.map((b) => (
-                  <Spark key={b.delay} x={n.x + b.dx} y={n.y + b.dy} rotate={b.rotate} delay={b.delay} reduceMotion={reduceMotion} />
-                ))
-              : null}
             <Animated.View
               style={[
                 circle(n.x, n.y, r),
@@ -139,31 +128,4 @@ export function StepCable({ step, labels = JOIN_STEPS, size = "lg" }: Props) {
 
 function circle(x: number, y: number, r: number) {
   return { position: "absolute" as const, left: x - r, top: y - r, width: r * 2, height: r * 2, borderRadius: r };
-}
-
-/** A thin pale-yellow bolt that shoots outward, dims and snaps back, over and over. */
-function Spark({ x, y, rotate, delay, reduceMotion }: { x: number; y: number; rotate: number; delay: number; reduceMotion: boolean }) {
-  const v = useSharedValue(0);
-  useEffect(() => {
-    if (reduceMotion) return;
-    v.set(withDelay(delay, withRepeat(withTiming(1, { duration: HALF, easing: Easing.inOut(Easing.quad) }), -1, true)));
-  }, [v, delay, reduceMotion]);
-
-  const style = useAnimatedStyle(() => ({
-    opacity: 1 - 0.85 * v.value,
-    transform: [{ rotate: `${rotate}deg` }, { translateY: -5 * v.value }, { scale: 1 - 0.25 * v.value }],
-  }));
-  return (
-    <Animated.View style={[{ position: "absolute", left: x - 4, top: y - 10, width: 8, height: 20 }, style]}>
-      <Svg width={8} height={20} viewBox="-4 -10 8 20">
-        <Path
-          d="M0.8 -9 L-2.6 1 H-0.2 L-0.8 9 L2.6 -1 H0.2 Z"
-          fill="#FFE680"
-          stroke="#D4A514"
-          strokeWidth={0.9}
-          strokeLinejoin="round"
-        />
-      </Svg>
-    </Animated.View>
-  );
 }

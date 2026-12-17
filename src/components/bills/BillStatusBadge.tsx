@@ -4,7 +4,7 @@ import { AppText } from "../ui/AppText";
 
 /** What each stage means to a tenant, and its colors. */
 const STYLE: Record<BillStage, { label: string; box: string; text: string }> = {
-  TO_PAY: { label: "To pay", box: "bg-energy-soft", text: "text-ink" },
+  TO_PAY: { label: "To pay", box: "bg-glow", text: "text-primary-dark" },
   OVERDUE: { label: "Overdue", box: "bg-peach-soft", text: "text-danger" },
   PROOF_SENT: { label: "Proof sent", box: "bg-primary-tint", text: "text-primary" },
   PAID: { label: "Paid", box: "bg-primary", text: "text-white" },
