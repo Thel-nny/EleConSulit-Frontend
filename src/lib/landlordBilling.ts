@@ -1,3 +1,4 @@
+import { api } from "./api";
 import type { BillingCycle } from "./billingCycles";
 
 /**
@@ -5,20 +6,19 @@ import type { BillingCycle } from "./billingCycles";
  * the meter's display and OCR turns the digits into a kWh reading. From those readings,
  * the landlord's rate and overhead reasons, every room gets its own bill.
  *
- * The readings are MOCKED for now. When the backend is ready, replace the bodies of:
- *   getCycleReadings() → api<CycleReadings>(`/v1/billing-periods/${id}/readings`)
- *   issueBill()        → api(`/v1/billing-periods/${id}/bills`, { method: "POST", body })
- * Nothing else has to change.
+ * Backend: GET /v1/billing-periods/{id}/readings and POST /v1/billing-periods/{id}/bills
+ * (EleConSulit-Backend app/services/bill_issuing.py).
  */
 
-// ---- Shapes (as the backend should send them) --------------------------------------------
+// ---- Shapes (as the backend sends them) --------------------------------------------
 
 /** One room's OCR readings for the cycle, plus who lives there. */
 export type UnitReading = {
   unit_id: string;
   unit_name: string;
   tenant_name: string;
-  tenant_contact: string;
+  /** The tenant's mobile, if they added one. */
+  tenant_contact: string | null;
   /** Reading at the start of the cycle (kWh). */
   previous_kwh: number | null;
   /** Reading at the cutoff date (kWh), from the ESP32-CAM's OCR. null if none came in. */
@@ -29,6 +29,7 @@ export type UnitReading = {
   reading_error: string | null;
   /** Whether this room's bill for the cycle has been sent. */
   bill_status: "NOT_SENT" | "SENT";
+  bill_id: string | null;
 };
 
 export type CycleReadings = {
@@ -48,96 +49,56 @@ export type CycleReadings = {
 
 export const readingKeys = { cycle: (cycleId: string) => ["landlord", "cycle-readings", cycleId] as const };
 
-// ---- Mock ESP32-CAM OCR data -------------------------------------------------------------
+// ---- Calls -------------------------------------------------------------------------------
 
-/** Flip to true to see the screens' error state. */
-const MOCK_FAIL = false;
+/** The API sends kWh as strings ("1100.000"); the screens work with numbers. */
+type UnitReadingJson = Omit<UnitReading, "previous_kwh" | "current_kwh"> & {
+  previous_kwh: string | null;
+  current_kwh: string | null;
+};
+type CycleReadingsJson = Omit<CycleReadings, "units"> & { units: UnitReadingJson[] };
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const num = (v: string | null) => (v === null ? null : Number(v));
 
-/** Mock "database" of sent bills: cycle id → room ids. Lost when the app reloads. */
-const mockSent = new Map<string, Set<string>>();
-
-/** The cutoff-morning photo time, e.g. 2026-12-15 08:02 Manila. */
-const photoAt = (day: string, time: string) => `${day}T${time}:00+08:00`;
-
+/** Each billable room's ESP32-CAM readings for the cycle (up to today before the cutoff). */
 export async function getCycleReadings(cycle: BillingCycle): Promise<CycleReadings> {
-  await wait(600);
-  if (MOCK_FAIL) throw new Error("Couldn't load the meter readings. Check that the ESP32 cameras are online and try again.");
-  const sent = mockSent.get(cycle.id) ?? new Set<string>();
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }); // "YYYY-MM-DD"
-  const day = cycle.end_date < today ? cycle.end_date : today;
-  const units: Omit<UnitReading, "bill_status">[] = [
-    {
-      unit_id: "mock-a1",
-      unit_name: "Room A1",
-      tenant_name: "Juan Dela Cruz",
-      tenant_contact: "0917 123 4567",
-      previous_kwh: 1520.4,
-      current_kwh: 1648.9,
-      captured_at: photoAt(day, "08:02"),
-      reading_error: null,
-    },
-    {
-      unit_id: "mock-a2",
-      unit_name: "Room A2",
-      tenant_name: "Maria Santos",
-      tenant_contact: "0998 765 4321",
-      previous_kwh: 980.15,
-      current_kwh: 1072.6,
-      captured_at: photoAt(day, "08:04"),
-      reading_error: null,
-    },
-    {
-      unit_id: "mock-a3",
-      unit_name: "Room A3",
-      tenant_name: "Ana Villanueva",
-      tenant_contact: "0927 300 1188",
-      previous_kwh: 455.8,
-      current_kwh: 512.35,
-      captured_at: photoAt(day, "08:05"),
-      reading_error: null,
-    },
-    {
-      unit_id: "mock-b1",
-      unit_name: "Room B1",
-      tenant_name: "Carlo Reyes",
-      tenant_contact: "0920 555 0199",
-      previous_kwh: 2210,
-      current_kwh: null,
-      captured_at: null,
-      reading_error: "The camera couldn't read the meter's digits at the cutoff.",
-    },
-  ];
+  const data = await api<CycleReadingsJson>(`/v1/billing-periods/${encodeURIComponent(cycle.id)}/readings`);
   return {
-    cycle_id: cycle.id,
-    start_date: cycle.start_date,
-    end_date: cycle.end_date,
-    reading_date: day,
-    provider: cycle.provider,
-    provider_rate: cycle.rate_per_kwh ?? "12.3456",
-    units: units.map((u) => ({ ...u, bill_status: sent.has(u.unit_id) ? "SENT" : "NOT_SENT" })),
+    ...data,
+    units: data.units.map((u) => ({ ...u, previous_kwh: num(u.previous_kwh), current_kwh: num(u.current_kwh) })),
   };
 }
 
-/** Sends one room's bill to its tenant. Mocked: remembers it as sent. */
-export async function issueBill(cycleId: string, bill: BillPreview): Promise<{ bill_id: string }> {
-  await wait(800);
-  const sent = mockSent.get(cycleId) ?? new Set<string>();
-  sent.add(bill.unit.unit_id);
-  mockSent.set(cycleId, sent);
-  return { bill_id: `mock-${bill.unit.unit_id}-${Date.now()}` };
+export type IssuedBill = { unit_id: string; bill_id: string; total_amount: string };
+
+/**
+ * Sends bills in one request: all go through or none do. They share the rate, reasons
+ * and due date; each carries its room's readings (the server saves a typed reading
+ * that differs from the camera's as a manual, audit-logged reading).
+ */
+export function issueBills(cycleId: string, bills: BillPreview[]): Promise<IssuedBill[]> {
+  const first = bills[0];
+  return api<IssuedBill[]>(`/v1/billing-periods/${encodeURIComponent(cycleId)}/bills`, {
+    method: "POST",
+    body: JSON.stringify({
+      landlord_rate: String(first.landlordRate),
+      provider_rate: first.providerRate === null ? null : String(first.providerRate),
+      due_date: first.dueDate,
+      overheads: first.overheads.map((o) => ({
+        reason: o.reason,
+        amount_per_kwh: o.amount === null ? null : String(o.amount),
+      })),
+      bills: bills.map((b) => ({
+        unit_id: b.unit.unit_id,
+        previous_kwh: String(b.previousKwh),
+        current_kwh: String(b.currentKwh),
+      })),
+    }),
+  });
 }
 
-/** Sends several rooms' bills, one by one. Returns the rooms that went through. */
-export async function issueBills(cycleId: string, bills: BillPreview[]): Promise<string[]> {
-  const done: string[] = [];
-  for (const bill of bills) {
-    await issueBill(cycleId, bill);
-    done.push(bill.unit.unit_id);
-  }
-  return done;
-}
+/** Sends one room's bill. */
+export const issueBill = (cycleId: string, bill: BillPreview) => issueBills(cycleId, [bill]);
 
 /** Where a room stands for this cycle. */
 export type RoomBillStage = "SENT" | "READY" | "NEEDS_READING";

@@ -71,7 +71,7 @@ function Receipt({ bill }: { bill: BillPreview }) {
         <Section>
           <Row label="Unit" value={bill.unit.unit_name} />
           <Row label="Tenant" value={bill.unit.tenant_name} />
-          <Row label="Contact number" value={bill.unit.tenant_contact} />
+          <Row label="Contact number" value={bill.unit.tenant_contact ?? "Not provided"} />
           <Row label="Billing period" value={`${FormatDay(bill.startDate)} – ${FormatDay(bill.endDate)}`} />
         </Section>
 

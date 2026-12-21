@@ -168,9 +168,12 @@ function BillForm({ data, startUnitId, sendAllMode }: { data: CycleReadings; sta
   });
   const issueAll = useMutation({
     mutationFn: () => issueBills(data.cycle_id, allBills),
-    onSuccess: (ids) => afterSend(ids, `${ids.length} ${ids.length === 1 ? "bill" : "bills"} sent`),
-    // Some may have gone through before the failure: show them as sent.
-    onError: () => void queryClient.invalidateQueries({ queryKey: readingKeys.cycle(data.cycle_id) }),
+    // All or nothing on the server: on failure no bill was sent.
+    onSuccess: (sent) =>
+      afterSend(
+        sent.map((b) => b.unit_id),
+        `${sent.length} ${sent.length === 1 ? "bill" : "bills"} sent`,
+      ),
   });
 
   // Hide the confirmation after a few seconds.
@@ -275,7 +278,7 @@ function BillForm({ data, startUnitId, sendAllMode }: { data: CycleReadings; sta
                 {unit.tenant_name}
               </AppText>
               <AppText className="text-sm text-muted">
-                {unit.unit_name} · {unit.tenant_contact}
+                {unit.unit_name} · {unit.tenant_contact ?? "No mobile number"}
               </AppText>
             </View>
           </View>

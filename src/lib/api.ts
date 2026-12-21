@@ -2,7 +2,7 @@ import { getToken } from "./auth";
 
 const TIMEOUT_MS = 15_000;
 
-function baseUrl(): string {
+export function apiBaseUrl(): string {
   const url = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, "");
   if (!url) throw new Error("EXPO_PUBLIC_API_URL is not set. Copy .env.example to .env.");
   if (!url.startsWith("https://") && !(__DEV__ && url.startsWith("http://"))) {
@@ -57,7 +57,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(`${baseUrl()}${path}`, {
+    const response = await fetch(`${apiBaseUrl()}${path}`, {
       ...init,
       headers,
       signal: controller.signal,

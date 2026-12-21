@@ -22,6 +22,8 @@ export type Bill = {
   total_amount: string;
   due_date: string | null;
   sent_at: string | null;
+  provider_rate_per_kwh: string | null;
+  overheads: { reason: string; amount_per_kwh: string | null }[];
 };
 
 /** One uploaded payment proof, as the backend returns it. */

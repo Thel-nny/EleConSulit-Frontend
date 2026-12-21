@@ -69,7 +69,7 @@ function Body({
             {unit.unit_name}
           </AppText>
           <AppText className="text-sm text-muted">
-            {unit.tenant_name} · {unit.tenant_contact}
+            {unit.tenant_name} · {unit.tenant_contact ?? "No mobile number"}
           </AppText>
         </View>
       </View>
