@@ -75,7 +75,7 @@ export default function TenantBillDetail() {
 
   const data = bill.data;
   const sent = proofs.data;
-  const stage = GetBillStage(data, sent.length);
+  const stage = GetBillStage(data, sent.filter((proof) => proof.review_status === "SUBMITTED").length);
 
   return (
     <Screen
@@ -219,6 +219,13 @@ function ProofList({ proofs }: { proofs: PaymentProof[] }) {
                   minute: "2-digit",
                 })}
               </AppText>
+              {proof.review_status === "REJECTED" ? (
+                <AppText className="text-xs text-danger">Rejected: {proof.rejection_note}</AppText>
+              ) : proof.review_status === "APPROVED" ? (
+                <AppText className="text-xs text-primary">Approved</AppText>
+              ) : (
+                <AppText className="text-xs text-muted">Waiting for review</AppText>
+              )}
             </View>
           </View>
         ))}

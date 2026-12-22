@@ -3,7 +3,7 @@ import { ApiError, api } from "./api";
 /** Tenant bills, payment proofs and acknowledgments via /v1/bills. */
 
 /** Must match the backend's BillStatus enum. */
-export type BillStatus = "DRAFT" | "SENT" | "PAID" | "SUPERSEDED";
+export type BillStatus = "DRAFT" | "SENT" | "PAID" | "SUPERSEDED" | "REVISED";
 
 /** A bill from GET /v1/bills (amounts are strings). */
 export type Bill = {
@@ -24,6 +24,8 @@ export type Bill = {
   sent_at: string | null;
   provider_rate_per_kwh: string | null;
   overheads: { reason: string; amount_per_kwh: string | null }[];
+  revises_bill_id: string | null;
+  is_latest_version: boolean;
 };
 
 /** One uploaded payment proof, as the backend returns it. */
@@ -33,6 +35,9 @@ export type PaymentProof = {
   content_type: string;
   size_bytes: number;
   uploaded_at: string;
+  review_status: "SUBMITTED" | "APPROVED" | "REJECTED";
+  rejection_note: string | null;
+  reviewed_at: string | null;
 };
 
 /** Payment acknowledgment. Not in the backend yet: expected from GET /v1/bills/{id}/receipt. */
@@ -67,7 +72,7 @@ export type BillStage = "TO_PAY" | "OVERDUE" | "PROOF_SENT" | "PAID" | "REPLACED
 
 export function GetBillStage(bill: Bill, proofCount: number, today = ManilaToday()): BillStage {
   if (bill.status === "PAID") return "PAID";
-  if (bill.status === "SUPERSEDED") return "REPLACED";
+  if (bill.status === "SUPERSEDED" || !bill.is_latest_version) return "REPLACED";
   if (proofCount > 0) return "PROOF_SENT";
   if (bill.due_date && bill.due_date < today) return "OVERDUE";
   return "TO_PAY";
@@ -116,6 +121,12 @@ export function GetPaymentProofs(billId: string): Promise<PaymentProof[]> {
   return api<PaymentProof[]>(`/v1/bills/${encodeURIComponent(billId)}/payment-proofs`);
 }
 
+export function GetPaymentProofLink(proofId: string): Promise<{ url: string; expires_at: string }> {
+  return api<{ url: string; expires_at: string }>(`/v1/payment-proofs/${encodeURIComponent(proofId)}/link`, {
+    method: "POST",
+  });
+}
+
 /** Uploads a payment photo; on failure nothing changes and the tenant can retry. */
 export function SubmitPaymentProof(billId: string, file: ProofFile): Promise<PaymentProof> {
   const form = new FormData();
@@ -128,6 +139,33 @@ export function SubmitPaymentProof(billId: string, file: ProofFile): Promise<Pay
   return api<PaymentProof>(`/v1/bills/${encodeURIComponent(billId)}/payment-proofs`, {
     method: "POST",
     body: form,
+  });
+}
+
+export type BillRevisionInput = {
+  current_reading_kwh: string;
+  rate_per_kwh: string;
+  provider_rate_per_kwh: string | null;
+  due_date: string | null;
+  overheads: { reason: string; amount_per_kwh: string | null }[];
+  reason: string;
+};
+
+export function ReviseBill(billId: string, input: BillRevisionInput): Promise<Bill> {
+  return api<Bill>(`/v1/bills/${encodeURIComponent(billId)}/revisions`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function DecidePaymentProof(
+  proofId: string,
+  decision: "APPROVE" | "REJECT",
+  note?: string,
+): Promise<Bill> {
+  return api<Bill>(`/v1/payment-proofs/${encodeURIComponent(proofId)}/decision`, {
+    method: "POST",
+    body: JSON.stringify({ decision, note: note?.trim() || null }),
   });
 }
 

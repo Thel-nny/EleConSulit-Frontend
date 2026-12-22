@@ -48,7 +48,9 @@ export function useTenantHome() {
     queryFn: () => GetPaymentProofs(latestBill!.id),
     enabled: latestBill?.status === "SENT",
   });
-  const stage = latestBill ? GetBillStage(latestBill, proofs.data?.length ?? 0, today) : null;
+  const stage = latestBill
+    ? GetBillStage(latestBill, proofs.data?.filter((proof) => proof.review_status === "SUBMITTED").length ?? 0, today)
+    : null;
 
   const period = useMemo(
     () => CurrentPeriod(today, bills.data ?? [], summary.data?.forecast),
