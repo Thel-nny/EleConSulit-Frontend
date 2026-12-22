@@ -2,12 +2,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
+import { CyclePicker } from "../../../components/landlord-billing/CyclePicker";
 import { RoomBillsCard } from "../../../components/landlord-billing/RoomBillsCard";
 import { AppText } from "../../../components/ui/AppText";
 import { Button } from "../../../components/ui/Button";
+import { DateField } from "../../../components/ui/DateField";
 import { Screen } from "../../../components/ui/Screen";
-import { cycleKeys, cycleTitle, getCycles, prepareNextCycle } from "../../../lib/billingCycles";
+import {
+  cycleKeys, cycleTitle, getCycles, monthEnd, orderCycleChoices, prepareNextCycle, remainingYearCycles,
+  removeCycle, scheduleYear, updateCycle, type BillingCycle, type CycleDates,
+} from "../../../lib/billingCycles";
+import { dayAfter } from "../../../lib/dates";
+import { ManilaToday } from "../../../lib/TenantBills";
 import { errorMessage } from "../../../lib/forms";
+import { readingKeys } from "../../../lib/landlordBilling";
 import { getProperties } from "../../../lib/landlordProperties";
 
 export default function LandlordBilling() {
@@ -40,17 +48,58 @@ export default function LandlordBilling() {
   );
 }
 
+type CycleAction =
+  | { kind: "create"; dates: CycleDates }
+  | { kind: "edit"; cycle: BillingCycle; dates: CycleDates }
+  | { kind: "remove"; cycle: BillingCycle }
+  | { kind: "year"; periods: CycleDates[] };
+
 function PropertyBilling({ propertyId }: { propertyId: string }) {
   const queryClient = useQueryClient();
   const cycles = useQuery({ queryKey: cycleKeys.list(propertyId), queryFn: () => getCycles(propertyId) });
   const [selected, setSelected] = useState<string>();
-  const cycle = cycles.data?.find((item) => item.id === selected) ?? cycles.data?.[0];
-  const prepare = useMutation({
-    mutationFn: () => prepareNextCycle(propertyId),
-    onSuccess: async (created) => {
-      await queryClient.invalidateQueries({ queryKey: cycleKeys.list(propertyId) });
-      setSelected(created.id);
+  const [action, setAction] = useState<CycleAction>();
+  const [notice, setNotice] = useState("");
+  const today = ManilaToday();
+  const latest = cycles.data?.[0];
+  const choices = orderCycleChoices(cycles.data ?? [], today);
+  const cycle = choices.find((item) => item.id === selected) ?? choices[0];
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const earliest = latest && latest.end_date >= monthStart ? dayAfter(latest.end_date) : monthStart;
+  const yearPlan = remainingYearCycles(latest ? earliest : today, today);
+  const save = useMutation({
+    mutationFn: async (change: CycleAction) => {
+      switch (change.kind) {
+        case "create":
+          return prepareNextCycle(propertyId, change.dates);
+        case "edit":
+          return updateCycle(change.cycle.id, change.dates);
+        case "remove":
+          await removeCycle(change.cycle.id);
+          return undefined;
+        case "year":
+          return scheduleYear(propertyId, change.periods);
+      }
     },
+    onSuccess: async (_, change) => {
+      if (change.kind === "edit") {
+        await queryClient.invalidateQueries({ queryKey: readingKeys.cycle(change.cycle.id) });
+      }
+      if (change.kind === "remove") {
+        queryClient.removeQueries({ queryKey: readingKeys.cycle(change.cycle.id) });
+      }
+      await queryClient.invalidateQueries({ queryKey: cycleKeys.list(propertyId) });
+      if (change.kind === "remove") setSelected(undefined);
+      setAction(undefined);
+      const messages = {
+        create: "Billing cycle scheduled.",
+        edit: "Billing cycle updated.",
+        remove: "Billing cycle removed.",
+        year: "Remaining billing cycles scheduled through December.",
+      };
+      setNotice(messages[change.kind]);
+    },
+    onError: () => void queryClient.invalidateQueries({ queryKey: cycleKeys.list(propertyId) }),
   });
 
   if (cycles.isPending) return <ActivityIndicator accessibilityLabel="Loading billing cycles" />;
@@ -66,15 +115,112 @@ function PropertyBilling({ propertyId }: { propertyId: string }) {
     });
   }
 
+  function begin(change: CycleAction) {
+    save.reset();
+    setNotice("");
+    setAction(change);
+  }
+
+  const startNext = !latest ? today : earliest.endsWith("-01") ? earliest : dayAfter(monthEnd(earliest));
+
   return (
     <View className="gap-3">
-      <AppText weight="bold">Billing cycle</AppText>
-      {cycles.data?.map((item) => (
-        <Button key={item.id} title={cycleTitle(item)} variant={item.id === cycle?.id ? "primary" : "outline"} onPress={() => setSelected(item.id)} />
-      ))}
-      {cycle ? <RoomBillsCard key={cycle.id} cycle={cycle} onOpenRoom={openForm} onSendAll={() => openForm()} /> : null}
-      <Button title={cycle ? "Schedule next cycle" : "Prepare billing cycle"} variant="outline" loading={prepare.isPending} onPress={() => prepare.mutate()} />
-      {prepare.isError ? <AppText className="text-danger">{errorMessage(prepare.error)}</AppText> : null}
+      {cycle ? (
+        <CyclePicker cycles={choices} selected={cycle} today={today} disabled={!!action} onSelect={setSelected} />
+      ) : null}
+      {notice ? <AppText accessibilityLiveRegion="polite" className="text-sm text-primary">{notice}</AppText> : null}
+      {action ? (
+        <View className="gap-3 rounded-card border border-line bg-white p-4">
+          <CycleActionFields action={action} earliest={earliest} monthStart={monthStart} disabled={save.isPending}
+            onChange={setAction}
+          />
+          {save.isError ? <AppText accessibilityRole="alert" className="text-danger">{errorMessage(save.error)}</AppText> : null}
+          <Button
+            title={action.kind === "remove" ? "Confirm removal" : action.kind === "year" ? "Schedule through December" : "Save billing cycle"}
+            loading={save.isPending}
+            disabled={action.kind === "edit" && action.dates.end_date < monthStart}
+            onPress={() => save.mutate(action)}
+          />
+          <Button title="Cancel" variant="outline" disabled={save.isPending} onPress={() => setAction(undefined)} />
+        </View>
+      ) : (
+        <>
+          {cycle && cycle.start_date <= today ? (
+            <RoomBillsCard key={cycle.id} cycle={cycle} onOpenRoom={openForm} onSendAll={() => openForm()} />
+          ) : cycle ? (
+            <AppText className="text-sm text-muted">Billing opens on the first day of this cycle.</AppText>
+          ) : null}
+          {cycle?.can_manage ? (
+            <>
+              <Button title="Edit selected cycle" icon="edit-2" variant="outline"
+                onPress={() => begin({ kind: "edit", cycle, dates: { start_date: cycle.start_date, end_date: cycle.end_date } })} />
+              {cycle.start_date > today ? (
+                <Button title="Remove selected cycle" icon="trash-2" variant="outline"
+                  onPress={() => begin({ kind: "remove", cycle })} />
+              ) : (
+                <AppText className="text-sm text-muted">Only upcoming cycles can be removed.</AppText>
+              )}
+            </>
+          ) : cycle ? (
+            <AppText className="text-sm text-muted">Only open cycles without billing records can be edited or removed.</AppText>
+          ) : null}
+          <Button title={cycle ? "Schedule next cycle" : "Prepare billing cycle"} icon="calendar" variant="outline"
+            onPress={() => begin({ kind: "create", dates: { start_date: startNext, end_date: monthEnd(startNext) } })} />
+          {yearPlan.length ? (
+            <Button title="Schedule rest of year" icon="calendar" variant="outline"
+              onPress={() => begin({ kind: "year", periods: yearPlan })} />
+          ) : (
+            <AppText className="text-sm text-muted">The latest scheduled cycle already reaches the end of this year.</AppText>
+          )}
+        </>
+      )}
     </View>
+  );
+}
+
+function CycleActionFields({ action, earliest, monthStart, disabled, onChange }: {
+  action: CycleAction;
+  earliest: string;
+  monthStart: string;
+  disabled: boolean;
+  onChange: (action: CycleAction) => void;
+}) {
+  if (action.kind === "year") {
+    return (
+      <>
+        <AppText weight="bold">Schedule rest of year</AppText>
+        {action.periods.map((period) => <AppText key={period.start_date}>{cycleTitle(period)}</AppText>)}
+      </>
+    );
+  }
+  if (action.kind === "remove") {
+    return (
+      <>
+        <AppText weight="bold">Remove billing cycle?</AppText>
+        <AppText>{cycleTitle(action.cycle)} will be removed from this property’s schedule.</AppText>
+      </>
+    );
+  }
+
+  const { dates } = action;
+  const endMin = dates.start_date < monthStart ? monthStart : dates.start_date;
+  return (
+    <>
+      <AppText weight="bold">{action.kind === "edit" ? "Edit billing cycle" : "Schedule billing cycle"}</AppText>
+      <DateField label="First day" min={action.kind === "edit" ? monthStart : earliest}
+        value={dates.start_date} disabled={disabled}
+        onChange={(day) => onChange({
+          ...action,
+          dates: {
+            start_date: day,
+            end_date: dates.end_date >= day && (action.kind === "edit" || day.slice(0, 7) === dates.start_date.slice(0, 7))
+              ? dates.end_date : monthEnd(day),
+          },
+        })}
+      />
+      <DateField label="Last day" min={endMin} value={dates.end_date} disabled={disabled}
+        onChange={(day) => onChange({ ...action, dates: { ...dates, end_date: day } })}
+      />
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { dayAfter, daysInMonth, isoDay, splitDay } from "./dates";
 import { ManilaToday } from "./TenantBills";
 
 /**
@@ -13,6 +14,7 @@ export type BillingCycle = {
   start_date: string; // "YYYY-MM-DD", inclusive
   end_date: string; // the cutoff day, inclusive
   status: "OPEN" | "AWAITING_MAIN_BILL" | "BILLED";
+  can_manage: boolean;
   provider: string;
   rate_per_kwh: string | null;
   rate_source: "main_bill" | "utility_rate" | null;
@@ -27,9 +29,45 @@ export const cycleKeys = { list: (propertyId: string) => ["landlord", "billing-p
 export const getCycles = (propertyId: string) =>
   api<BillingCycle[]>(`/v1/properties/${encodeURIComponent(propertyId)}/billing-periods`);
 
-/** Prepares the next cycle from the property's saved cutoff day and provider. */
-export const prepareNextCycle = (propertyId: string) =>
-  api<BillingCycle>(`/v1/properties/${encodeURIComponent(propertyId)}/billing-periods`, { method: "POST" });
+export type CycleDates = { start_date: string; end_date: string };
+
+export const prepareNextCycle = (propertyId: string, dates: CycleDates) =>
+  api<BillingCycle>(`/v1/properties/${encodeURIComponent(propertyId)}/billing-periods`, {
+    method: "POST",
+    body: JSON.stringify(dates),
+  });
+
+export const updateCycle = (cycleId: string, dates: CycleDates) =>
+  api<BillingCycle>(`/v1/billing-periods/${encodeURIComponent(cycleId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(dates),
+  });
+
+export const removeCycle = (cycleId: string) =>
+  api<void>(`/v1/billing-periods/${encodeURIComponent(cycleId)}`, { method: "DELETE" });
+
+export const scheduleYear = (propertyId: string, periods: CycleDates[]) =>
+  api<BillingCycle[]>(`/v1/properties/${encodeURIComponent(propertyId)}/billing-periods/year-schedule`, {
+    method: "POST",
+    body: JSON.stringify({ periods }),
+  });
+
+export function monthEnd(day: string): string {
+  const { year, month } = splitDay(day)!;
+  return isoDay(year, month, daysInMonth(year, month));
+}
+
+/** Append whole calendar months through December, with a partial first month if needed. */
+export function remainingYearCycles(start: string, today: string): CycleDates[] {
+  const lastDay = `${today.slice(0, 4)}-12-31`;
+  const periods: CycleDates[] = [];
+  for (let day = start; day <= lastDay;) {
+    const end = monthEnd(day);
+    periods.push({ start_date: day, end_date: end });
+    day = dayAfter(end);
+  }
+  return periods;
+}
 
 /** Closes a cycle after its cutoff; returns the next cycle. */
 export const closeCycle = (cycleId: string) =>
@@ -56,6 +94,24 @@ export function cycleStage(c: BillingCycle, today = ManilaToday()): CycleStage {
 export function currentCycle(cycles: BillingCycle[], today = ManilaToday()): BillingCycle | null {
   const open = cycles.filter((c) => c.status === "OPEN" && c.start_date <= today);
   return open.sort((a, b) => a.start_date.localeCompare(b.start_date))[0] ?? null;
+}
+
+export function cycleTiming(cycle: CycleDates, today: string): "Current" | "Upcoming" | "Previous" {
+  if (cycle.start_date > today) return "Upcoming";
+  return cycle.end_date < today ? "Previous" : "Current";
+}
+
+/** Picker order: current, soonest upcoming, then most recent previous. */
+export function orderCycleChoices(cycles: BillingCycle[], today: string): BillingCycle[] {
+  const rank = { Current: 0, Upcoming: 1, Previous: 2 };
+  return [...cycles].sort((a, b) => {
+    const aTiming = cycleTiming(a, today);
+    const bTiming = cycleTiming(b, today);
+    if (aTiming !== bTiming) return rank[aTiming] - rank[bTiming];
+    return aTiming === "Previous"
+      ? b.end_date.localeCompare(a.end_date)
+      : a.start_date.localeCompare(b.start_date);
+  });
 }
 
 export const STAGE_LABEL: Record<CycleStage, string> = {
