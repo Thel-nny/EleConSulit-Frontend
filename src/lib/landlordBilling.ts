@@ -86,7 +86,6 @@ export function issueBills(cycleId: string, bills: BillPreview[]): Promise<Issue
       due_date: first.dueDate,
       overheads: first.overheads.map((o) => ({
         reason: o.reason,
-        amount_per_kwh: o.amount === null ? null : String(o.amount),
       })),
       bills: bills.map((b) => ({
         unit_id: b.unit.unit_id,
@@ -130,8 +129,6 @@ export type OverheadCost = {
   key: string;
   /** Short reason, at most OVERHEAD_REASON_MAX characters. */
   reason: string;
-  /** Optional ₱/kWh this reason adds, typed text. */
-  amount: string;
 };
 
 /** Typed text for the whole cycle (shared by all rooms). */
@@ -151,7 +148,7 @@ export const readingInput = (u: UnitReading): ReadingInput => ({
 });
 
 let nextKey = 0;
-export const newOverhead = (): OverheadCost => ({ key: `oh-${nextKey++}`, reason: "", amount: "" });
+export const newOverhead = (): OverheadCost => ({ key: `oh-${nextKey++}`, reason: "" });
 
 /**
  * Keeps only what a positive decimal can be: digits and one dot, at most `decimals`
@@ -225,7 +222,7 @@ export type BillPreview = {
   consumedKwh: number;
   providerRate: number | null;
   landlordRate: number;
-  overheads: { reason: string; amount: number | null }[];
+  overheads: { reason: string }[];
   total: number;
   dueDate: string;
 };
@@ -261,7 +258,7 @@ export function buildPreview(
     consumedKwh: consumed,
     providerRate: toNumber(terms.providerRate),
     landlordRate,
-    overheads: filledOverheads(terms.overheads).map((r) => ({ reason: r.reason, amount: toNumber(r.amount) })),
+    overheads: filledOverheads(terms.overheads).map(({ reason }) => ({ reason })),
     total: Math.round(consumed * landlordRate * 100) / 100,
     dueDate: terms.dueDate,
   };

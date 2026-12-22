@@ -5,7 +5,6 @@ import { fonts } from "../../lib/fonts";
 import {
   MAX_OVERHEADS,
   OVERHEAD_REASON_MAX,
-  decimalInput,
   newOverhead,
   type OverheadCost,
 } from "../../lib/landlordBilling";
@@ -18,7 +17,7 @@ type Props = {
 
 /**
  * Up to 5 short reasons (20 characters each) that explain why the landlord's rate is
- * higher than the provider's. Each can carry an optional ₱/kWh amount.
+ * higher than the provider's.
  */
 export function OverheadCostsInput({ rows, onChange }: Props) {
   const full = rows.length >= MAX_OVERHEADS;
@@ -44,7 +43,6 @@ export function OverheadCostsInput({ rows, onChange }: Props) {
             </Pressable>
           </View>
 
-          <View className="flex-row items-center gap-2">
             <TextInput
               value={row.reason}
               onChangeText={(reason) => update(row.key, { reason })}
@@ -52,21 +50,9 @@ export function OverheadCostsInput({ rows, onChange }: Props) {
               placeholder="e.g. Common area lights"
               placeholderTextColor={colors.faint}
               accessibilityLabel={`Reason ${index + 1}`}
-              className="h-11 flex-1 rounded-field border border-line bg-surface px-3 text-[15px] text-ink"
+              className="h-11 rounded-field border border-line bg-surface px-3 text-[15px] text-ink"
               style={{ fontFamily: fonts.medium }}
             />
-            <TextInput
-              value={row.amount}
-              onChangeText={(amount) => update(row.key, { amount: decimalInput(amount) })}
-              keyboardType="decimal-pad"
-              maxLength={8}
-              placeholder="₱/kWh"
-              placeholderTextColor={colors.faint}
-              accessibilityLabel={`Amount for reason ${index + 1}, pesos per kWh, optional`}
-              className="h-11 w-24 rounded-field border border-line bg-surface px-3 text-right text-[15px] text-ink"
-              style={{ fontFamily: fonts.medium }}
-            />
-          </View>
 
           <AppText
             className={`text-right text-[11px] ${row.reason.length >= OVERHEAD_REASON_MAX ? "text-danger" : "text-faint"}`}

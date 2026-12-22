@@ -95,7 +95,7 @@ function Receipt({ bill }: { bill: BillPreview }) {
               <Row
                 key={i}
                 label={`• ${o.reason}`}
-                value={o.amount === null ? "" : `+${formatRate(String(o.amount))}`}
+                value=""
               />
             ))}
           </Section>

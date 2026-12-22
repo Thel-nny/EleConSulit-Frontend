@@ -63,8 +63,7 @@ export function SendAllBillsModal({ visible, bills, skipped, onCancel, onSend, s
           {skipped.length > 0 ? (
             <View className="rounded-field bg-peach-soft p-3">
               <AppText className="text-sm leading-5 text-body">
-                Not included (no meter reading yet): {skipped.map((u) => u.unit_name).join(", ")}. Open the room to type
-                its reading in.
+                Not ready to bill: {skipped.map((u) => u.unit_name).join(", ")}. Check each room’s readings and billing details.
               </AppText>
             </View>
           ) : null}

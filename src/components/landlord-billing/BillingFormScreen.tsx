@@ -26,7 +26,6 @@ import {
   type BillPreview,
   type BillTerms,
   type CycleReadings,
-  type ReadingInput,
 } from "../../lib/landlordBilling";
 import { FormatDay } from "../../lib/TenantBills";
 import { AppText } from "../ui/AppText";
@@ -120,34 +119,33 @@ function BillForm({ data, startUnitId, sendAllMode }: { data: CycleReadings; sta
     data.units.some((u) => u.unit_id === startUnitId) ? startUnitId! : firstUnsent.unit_id,
   );
   // Rate, reasons and due date are the same for every room in the cycle.
-  const [terms, setTerms] = useState<BillTerms>({
-    providerRate: data.provider_rate ?? "",
+  const [enteredTerms, setTerms] = useState<Omit<BillTerms, "providerRate">>({
     landlordRate: "",
     overheads: [],
     dueDate: "",
   });
-  // Readings are per room; pre-filled from the ESP32 and kept when switching rooms.
-  const [readings, setReadings] = useState<Record<string, ReadingInput>>(() =>
-    Object.fromEntries(data.units.map((u) => [u.unit_id, readingInput(u)])),
-  );
+  const terms = { ...enteredTerms, providerRate: data.provider_rate ?? "" };
+  const [previousOverrides, setPreviousOverrides] = useState<Record<string, string>>({});
+  const readingsFor = (room: CycleReadings["units"][number]) => {
+    const fetched = readingInput(room);
+    return { ...fetched, previous: previousOverrides[room.unit_id] ?? fetched.previous };
+  };
   const [preview, setPreview] = useState<BillPreview | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const [toast, setToast] = useState("");
 
   const unit = data.units.find((u) => u.unit_id === unitId) ?? data.units[0];
-  const reading = readings[unit.unit_id];
+  const reading = readingsFor(unit);
   const early = isEarly(data);
   const errors = checkBill(terms, reading, data.reading_date);
   const consumed = consumedKwh(reading);
   const ready = buildPreview(data, unit, terms, reading);
-  const setTerm = (patch: Partial<BillTerms>) => setTerms((t) => ({ ...t, ...patch }));
-  const setReading = (patch: Partial<ReadingInput>) =>
-    setReadings((r) => ({ ...r, [unit.unit_id]: { ...r[unit.unit_id], ...patch } }));
+  const setTerm = (patch: Partial<typeof enteredTerms>) => setTerms((t) => ({ ...t, ...patch }));
 
   // Every unsent room's own bill (same rate and due date, its own reading), for "Send all".
   const unsent = data.units.filter((u) => u.bill_status !== "SENT");
   const allBills = unsent
-    .map((u) => buildPreview(data, u, terms, readings[u.unit_id]))
+    .map((u) => buildPreview(data, u, terms, readingsFor(u)))
     .filter((b): b is BillPreview => b !== null);
   const skipped = unsent.filter((u) => !allBills.some((b) => b.unit.unit_id === u.unit_id));
   const termsReady = !!toNumber(terms.landlordRate) && isDay(terms.dueDate) && terms.dueDate > data.reading_date;
@@ -324,7 +322,7 @@ function BillForm({ data, startUnitId, sendAllMode }: { data: CycleReadings; sta
                   <View className="flex-row gap-3 rounded-field bg-peach-soft p-3">
                     <Feather name="alert-triangle" size={18} color={colors.danger} />
                     <AppText className="flex-1 text-sm leading-5 text-body">
-                      {unit.reading_error} Check the meter and type the reading in.
+                      {unit.reading_error} Wait for an accepted camera reading before billing this room.
                     </AppText>
                   </View>
                 ) : (
@@ -332,7 +330,7 @@ function BillForm({ data, startUnitId, sendAllMode }: { data: CycleReadings; sta
                     <Feather name="camera" size={14} color={colors.faint} />
                     <AppText className="flex-1 text-xs text-faint">
                       Read by the meter camera (OCR)
-                      {unit.captured_at ? ` on ${formatCapture(unit.captured_at)}` : ""}. Correct it if the photo was misread.
+                      {unit.captured_at ? ` on ${formatCapture(unit.captured_at)}` : ""}.
                     </AppText>
                   </View>
                 )}
@@ -341,22 +339,18 @@ function BillForm({ data, startUnitId, sendAllMode }: { data: CycleReadings; sta
                     <TextField
                       label="Previous (kWh)"
                       value={reading.previous}
-                      onChangeText={(t) => setReading({ previous: decimalInput(t, 2) })}
+                      onChangeText={(t) => setPreviousOverrides((values) => ({ ...values, [unit.unit_id]: decimalInput(t, 3) }))}
                       keyboardType="decimal-pad"
                       maxLength={12}
                       error={errors.previous}
                     />
                   </View>
                   <View className="flex-1">
-                    <TextField
-                      label="Current (kWh)"
-                      value={reading.current}
-                      onChangeText={(t) => setReading({ current: decimalInput(t, 2) })}
-                      keyboardType="decimal-pad"
-                      maxLength={12}
-                      placeholder={unit.current_kwh === null ? "Enter reading" : undefined}
-                      error={errors.current}
+                    <ReadOnly
+                      label="Current reading (kWh)"
+                      value={reading.current || "Waiting for camera"}
                     />
+                    {errors.current ? <AppText className="text-sm text-danger">{errors.current}</AppText> : null}
                   </View>
                 </View>
                 <View className="flex-row items-center justify-between rounded-field bg-primary-tint px-4 py-3">
@@ -374,18 +368,12 @@ function BillForm({ data, startUnitId, sendAllMode }: { data: CycleReadings; sta
             <View className="gap-3">
               <SectionTitle title="Rates" hint="These apply to every room in this cycle." />
               <Card>
-                <TextField
-                  label={`${data.provider} rate (₱ per kWh)`}
-                  icon="zap"
-                  value={terms.providerRate}
-                  onChangeText={(t) => setTerm({ providerRate: decimalInput(t) })}
-                  keyboardType="decimal-pad"
-                  maxLength={10}
-                  placeholder="12.3456"
-                  error={errors.providerRate}
+                <ReadOnly
+                  label={`${data.provider} rate (admin-set)`}
+                  value={data.provider_rate === null ? "Rate not available" : `₱${data.provider_rate} / kWh`}
                 />
                 <TextField
-                  label="My rate (₱ per kWh)"
+                  label="Landlord rate (₱ per kWh)"
                   icon="tag"
                   value={terms.landlordRate}
                   onChangeText={(t) => setTerm({ landlordRate: decimalInput(t) })}
@@ -428,7 +416,7 @@ function BillForm({ data, startUnitId, sendAllMode }: { data: CycleReadings; sta
 
             {!ready ? (
               <AppText className="text-center text-xs text-faint">
-                Fill in both readings, your rate and a due date to preview the bill.
+                A bill preview requires both meter readings, your rate, and a due date.
               </AppText>
             ) : null}
           </>
