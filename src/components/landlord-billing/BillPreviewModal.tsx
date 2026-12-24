@@ -43,7 +43,7 @@ export function BillPreviewModal({ bill, onEdit, onIssue, issuing, error }: Prop
             ) : null}
           </ScrollView>
           <View className="gap-3 px-4 pt-4">
-            <Button title="Issue Bill / Send Receipt" icon="send" onPress={onIssue} loading={issuing} />
+            <Button title="Send bill" icon="send" onPress={onIssue} loading={issuing} />
             <Button title="Edit Bill" icon="edit-3" variant="outline" onPress={onEdit} disabled={issuing} />
           </View>
         </View>

@@ -36,7 +36,7 @@ export function TealGradient({ id, grid, dots }: Props) {
         <Svg width={size.width} height={size.height}>
           <Defs>
             <LinearGradient id={`${id}-fill`} x1="1" y1="0" x2="0.3" y2="1">
-              <Stop offset="0" stopColor={colors.primary.light} />
+              <Stop offset="0" stopColor={colors.primary.DEFAULT} />
               <Stop offset="1" stopColor={colors.primary.dark} />
             </LinearGradient>
             {grid ? (

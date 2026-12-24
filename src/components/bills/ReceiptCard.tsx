@@ -36,7 +36,7 @@ export function ReceiptCard({ receipt, bill }: { receipt: Receipt; bill: Bill })
       <View className="gap-2.5 rounded-field bg-surface p-4">
         <Row label="Bill" value={receipt.bill_id} />
         <Row label="Amount paid" value={FormatPeso(receipt.amount)} strong />
-        <Row label="Payment date" value={FormatDay(receipt.payment_date)} />
+        <Row label="Confirmed on" value={FormatDay(receipt.payment_date)} />
         <Row label="Paid by" value={receipt.payer_name} />
         <Row label="Received by" value={receipt.payee_name} />
         <Row

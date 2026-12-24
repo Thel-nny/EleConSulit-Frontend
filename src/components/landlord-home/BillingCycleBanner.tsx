@@ -8,7 +8,7 @@ type Props = {
   periodLabel: string;
   status?: string;
   onPress: () => void;
-};``
+};
 
 export function BillingCycleBanner({ periodLabel, status = "readings ongoing", onPress }: Props) {
   return (

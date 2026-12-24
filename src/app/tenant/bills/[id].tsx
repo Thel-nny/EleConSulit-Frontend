@@ -9,6 +9,7 @@ import { AppText } from "../../../components/ui/AppText";
 import { Button } from "../../../components/ui/Button";
 import { IconTile } from "../../../components/ui/IconTile";
 import { Screen } from "../../../components/ui/Screen";
+import { formatRate } from "../../../lib/billingCycles";
 import { colors } from "../../../lib/colors";
 import {
   CanSubmitProof,
@@ -88,6 +89,7 @@ export default function TenantBillDetail() {
     >
       <View className="mt-2 gap-6">
         <BillStatusBadge stage={stage} />
+        <Button title="Refresh bill" variant="outline" icon="refresh-cw" onPress={Reload} loading={bill.isRefetching} />
 
         {stage === "OVERDUE" ? (
           <Notice icon="alert-circle" tone="warm" title="This bill is past due">
@@ -118,6 +120,8 @@ export default function TenantBillDetail() {
         {stage === "PAID" ? (
           receipt.isPending ? (
             <ActivityIndicator color={colors.primary.DEFAULT} />
+          ) : receipt.isError ? (
+            <Button title="Retry acknowledgment" onPress={() => void receipt.refetch()} />
           ) : receipt.data ? (
             <ReceiptCard receipt={receipt.data} bill={data} />
           ) : (
@@ -142,10 +146,12 @@ function Breakdown({ bill }: { bill: Bill }) {
         How this bill was computed
       </AppText>
       <Line label="Period" value={`${FormatDay(bill.period_start)} – ${FormatDay(bill.period_end)}`} />
-      <Line label="Previous reading" value={`${Number(bill.previous_reading_kwh).toFixed(2)} kWh`} />
-      <Line label="Current reading" value={`${Number(bill.current_reading_kwh).toFixed(2)} kWh`} />
-      <Line label="Used" value={`${Number(bill.total_kwh).toFixed(2)} kWh`} />
-      <Line label="Rate" value={`${FormatPeso(bill.rate_per_kwh)} / kWh`} />
+      <Line label="Previous reading" value={`${Number(bill.previous_reading_kwh).toFixed(3)} kWh`} />
+      <Line label="Current reading" value={`${Number(bill.current_reading_kwh).toFixed(3)} kWh`} />
+      <Line label="Used" value={`${Number(bill.total_kwh).toFixed(3)} kWh`} />
+      <Line label="Rate" value={formatRate(bill.rate_per_kwh)} />
+      {bill.provider_rate_per_kwh !== null ? <Line label="Provider rate" value={formatRate(bill.provider_rate_per_kwh)} /> : null}
+      {bill.overheads.map((item, index) => <Line key={index} label="Rate explanation" value={item.reason} />)}
       <Line label="Electricity charge" value={FormatPeso(bill.electricity_charge)} />
       <View className="mt-1 border-t border-line pt-3">
         <Line label="Total" value={FormatPeso(bill.total_amount)} strong />

@@ -1,3 +1,1 @@
-import UnavailableState from "../unavailable";
-
-export default UnavailableState;
+export { UnavailableState as default } from "../unavailable";

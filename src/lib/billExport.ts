@@ -26,11 +26,12 @@ export async function exportBill(bill: Bill, action: BillExportAction): Promise<
     throw new ApiError(response.status, detail);
   }
 
+  const bytes = new Uint8Array(await response.arrayBuffer());
   const filename = `eleconsulit-${safePart(bill.unit_name)}-v${bill.version}-${bill.id}.pdf`;
   const file = new File(Paths.cache, filename);
   if (file.exists) file.delete();
   file.create();
-  await file.write(await response.bytes());
+  await file.write(bytes);
   if (action === "share") {
     if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing is not available on this device.");
     await Sharing.shareAsync(file.uri, { mimeType: "application/pdf", dialogTitle: `Share ${bill.unit_name} bill` });

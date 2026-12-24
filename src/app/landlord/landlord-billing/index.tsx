@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, ScrollView, View } from "react-native";
+import { BillingHeader } from "../../../components/landlord-billing/BillingHeader";
 import { CyclePicker } from "../../../components/landlord-billing/CyclePicker";
 import { RoomBillsCard } from "../../../components/landlord-billing/RoomBillsCard";
 import { AppText } from "../../../components/ui/AppText";
@@ -12,6 +13,7 @@ import {
   cycleKeys, cycleTitle, getCycles, monthEnd, orderCycleChoices, prepareNextCycle, remainingYearCycles,
   removeCycle, scheduleYear, updateCycle, type BillingCycle, type CycleDates,
 } from "../../../lib/billingCycles";
+import { pendingRequests } from "../../../lib/joinRequests";
 import { dayAfter } from "../../../lib/dates";
 import { ManilaToday } from "../../../lib/TenantBills";
 import { errorMessage } from "../../../lib/forms";
@@ -19,13 +21,22 @@ import { readingKeys } from "../../../lib/landlordBilling";
 import { getProperties } from "../../../lib/landlordProperties";
 
 export default function LandlordBilling() {
+  const requests = useQuery(pendingRequests);
   const properties = useQuery({ queryKey: ["landlord", "properties"], queryFn: getProperties });
   const [selected, setSelected] = useState<string>();
   const property = properties.data?.find((item) => item.id === selected) ?? properties.data?.[0];
 
   return (
-    <Screen hero={{ eyebrow: "Landlord", title: "Billing", subtitle: "Prepare and send room bills." }}>
-      <View className="gap-4">
+    <Screen aboveTabs>
+      <View className="-mx-1 gap-4">
+        <BillingHeader
+          hasNotifications={!!requests.data?.length}
+          onPressNotifications={() => router.push("/landlord/requests")}
+          onPressSettings={property ? () => router.push({
+            pathname: "/landlord/property/[id]/edit",
+            params: { id: property.id },
+          }) : undefined}
+        />
         {properties.isPending ? <ActivityIndicator accessibilityLabel="Loading properties" /> : null}
         {properties.isError ? (
           <>
@@ -36,13 +47,18 @@ export default function LandlordBilling() {
         {properties.data?.length === 0 ? <AppText>Add a property from Home to start billing.</AppText> : null}
         {property ? (
           <>
-            {properties.data?.map((item) => (
-              <Button key={item.id} title={item.name} variant={item.id === property.id ? "primary" : "outline"} onPress={() => setSelected(item.id)} />
-            ))}
+            {properties.data && properties.data.length > 1 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View className="flex-row gap-2">
+                  {properties.data.map((item) => (
+                    <Button key={item.id} title={item.name} variant={item.id === property.id ? "primary" : "outline"} onPress={() => setSelected(item.id)} />
+                  ))}
+                </View>
+              </ScrollView>
+            ) : null}
             <PropertyBilling key={property.id} propertyId={property.id} />
           </>
         ) : null}
-        <Button title="View finalized bills" icon="archive" variant="outline" onPress={() => router.push("/landlord/landlord-billing/finalized")} />
       </View>
     </Screen>
   );
@@ -108,7 +124,7 @@ function PropertyBilling({ propertyId }: { propertyId: string }) {
   }
 
   function openForm(unitId?: string) {
-    if (!cycle) return;
+    if (!cycle || cycle.start_date > today) return;
     router.push({
       pathname: "/landlord/landlord-billing/new-bill",
       params: { propertyId, cycleId: cycle.id, ...(unitId ? { unitId } : { sendAll: "1" }) },
@@ -142,36 +158,31 @@ function PropertyBilling({ propertyId }: { propertyId: string }) {
             onPress={() => save.mutate(action)}
           />
           <Button title="Cancel" variant="outline" disabled={save.isPending} onPress={() => setAction(undefined)} />
+          {action.kind === "create" && (cycle?.can_manage || yearPlan.length > 0) ? (
+            <View className="gap-3 border-t border-line pt-3">
+              {cycle?.can_manage ? (
+                <Button title="Edit selected cycle" icon="edit-2" variant="outline" disabled={save.isPending}
+                  onPress={() => begin({ kind: "edit", cycle, dates: { start_date: cycle.start_date, end_date: cycle.end_date } })} />
+              ) : null}
+              {cycle?.can_manage && cycle.start_date > today ? (
+                <Button title="Remove selected cycle" icon="trash-2" variant="outline" disabled={save.isPending}
+                  onPress={() => begin({ kind: "remove", cycle })} />
+              ) : null}
+              {yearPlan.length ? (
+                <Button title="Schedule rest of year" icon="calendar" variant="outline" disabled={save.isPending}
+                  onPress={() => begin({ kind: "year", periods: yearPlan })} />
+              ) : null}
+            </View>
+          ) : null}
         </View>
       ) : (
         <>
-          {cycle && cycle.start_date <= today ? (
-            <RoomBillsCard key={cycle.id} cycle={cycle} onOpenRoom={openForm} onSendAll={() => openForm()} />
-          ) : cycle ? (
-            <AppText className="text-sm text-muted">Billing opens on the first day of this cycle.</AppText>
-          ) : null}
-          {cycle?.can_manage ? (
-            <>
-              <Button title="Edit selected cycle" icon="edit-2" variant="outline"
-                onPress={() => begin({ kind: "edit", cycle, dates: { start_date: cycle.start_date, end_date: cycle.end_date } })} />
-              {cycle.start_date > today ? (
-                <Button title="Remove selected cycle" icon="trash-2" variant="outline"
-                  onPress={() => begin({ kind: "remove", cycle })} />
-              ) : (
-                <AppText className="text-sm text-muted">Only upcoming cycles can be removed.</AppText>
-              )}
-            </>
-          ) : cycle ? (
-            <AppText className="text-sm text-muted">Only open cycles without billing records can be edited or removed.</AppText>
-          ) : null}
           <Button title={cycle ? "Schedule next cycle" : "Prepare billing cycle"} icon="calendar" variant="outline"
             onPress={() => begin({ kind: "create", dates: { start_date: startNext, end_date: monthEnd(startNext) } })} />
-          {yearPlan.length ? (
-            <Button title="Schedule rest of year" icon="calendar" variant="outline"
-              onPress={() => begin({ kind: "year", periods: yearPlan })} />
-          ) : (
-            <AppText className="text-sm text-muted">The latest scheduled cycle already reaches the end of this year.</AppText>
-          )}
+          <Button title="View finalized bills" icon="archive" variant="outline" onPress={() => router.push("/landlord/landlord-billing/finalized")} />
+          {cycle ? (
+            <RoomBillsCard key={cycle.id} cycle={cycle} upcoming={cycle.start_date > today} onOpenRoom={openForm} onSendAll={() => openForm()} />
+          ) : null}
         </>
       )}
     </View>

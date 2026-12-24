@@ -120,7 +120,8 @@ export const isEarly = (data: Pick<CycleReadings, "reading_date" | "end_date">) 
 export const formatCapture = (iso: string) =>
   new Date(iso).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-// ---- The landlord's input ----------------------------------------------------------------
+
+//input of overhead by the landlord
 
 export const MAX_OVERHEADS = 5;
 export const OVERHEAD_REASON_MAX = 20;
@@ -161,6 +162,11 @@ export function decimalInput(text: string, decimals = 4): string {
   return `${whole}.${rest.join("").slice(0, decimals)}`;
 }
 
+/** Allow an empty field and a trailing decimal point while typing. */
+export const isLandlordRateInput = (text: string) => /^\d{0,2}(?:\.\d{0,2})?$/.test(text);
+
+export const validLandlordRate = (text: string) => isLandlordRateInput(text) && Number(text) > 0;
+
 /** A number from typed text, or null if blank or not a number. */
 export function toNumber(text: string): number | null {
   if (text.trim() === "" || text === ".") return null;
@@ -197,9 +203,8 @@ export function checkBill(terms: BillTerms, reading: ReadingInput, cutoff: strin
   }
 
   if (terms.providerRate !== "" && toNumber(terms.providerRate) === null) errors.providerRate = "Enter a valid rate.";
-  if (terms.landlordRate !== "") {
-    const rate = toNumber(terms.landlordRate);
-    if (rate === null || rate === 0) errors.landlordRate = "Enter a rate above ₱0.";
+  if (terms.landlordRate !== "" && !validLandlordRate(terms.landlordRate)) {
+    errors.landlordRate = "Enter ₱0.01 to ₱99.99 per kWh.";
   }
 
   if (terms.dueDate.length === 10) {
@@ -227,12 +232,12 @@ export type BillPreview = {
   dueDate: string;
 };
 
-/** kWh used, rounded to 2 decimals so 1648.9 − 1520.4 shows 128.50, not 128.49999. */
+/** kWh used, preserving all three meter decimals. */
 export function consumedKwh(reading: ReadingInput): number | null {
   const prev = toNumber(reading.previous);
   const curr = toNumber(reading.current);
   if (prev === null || curr === null || curr < prev) return null;
-  return Math.round((curr - prev) * 100) / 100;
+  return (Math.round(curr * 1000) - Math.round(prev * 1000)) / 1000;
 }
 
 /** The bill, or null while something required is missing or wrong. */
@@ -259,7 +264,8 @@ export function buildPreview(
     providerRate: toNumber(terms.providerRate),
     landlordRate,
     overheads: filledOverheads(terms.overheads).map(({ reason }) => ({ reason })),
-    total: Math.round(consumed * landlordRate * 100) / 100,
+    // Convert milli-kWh x ten-thousandths of a peso to centavos, rounding half up.
+    total: Math.round((Math.round(consumed * 1000) * Math.round(landlordRate * 10000)) / 100000) / 100,
     dueDate: terms.dueDate,
   };
 }
@@ -273,4 +279,4 @@ export function needsRateReason(terms: BillTerms): boolean {
 
 /** "128.50 kWh" */
 export const formatKwh = (n: number) =>
-  `${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kWh`;
+  `${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 3 })} kWh`;

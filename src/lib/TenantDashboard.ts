@@ -136,7 +136,7 @@ export type BillingPeriod = {
 /** Bills that still count: a corrected bill replaces (SUPERSEDED) the old one. */
 export function CurrentBills(bills: Bill[]): Bill[] {
   return bills
-    .filter((b) => b.status !== "SUPERSEDED")
+    .filter((b) => b.is_latest_version && b.status !== "SUPERSEDED")
     .sort((a, b) => (a.period_end < b.period_end ? 1 : -1));
 }
 

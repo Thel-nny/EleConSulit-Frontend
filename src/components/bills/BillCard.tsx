@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Pressable, View } from "react-native";
 import { colors } from "../../lib/colors";
 import {
+  CanSubmitProof,
   FormatBillMonth,
   FormatDay,
   FormatPeso,
@@ -19,7 +20,7 @@ export function BillCard({ bill, onPress }: { bill: Bill; onPress: () => void })
   const proofs = useQuery({
     queryKey: ["tenant", "bills", bill.id, "proofs"],
     queryFn: () => GetPaymentProofs(bill.id),
-    enabled: bill.status === "SENT",
+    enabled: CanSubmitProof(bill),
   });
   const stage = GetBillStage(bill, proofs.data?.filter((proof) => proof.review_status === "SUBMITTED").length ?? 0);
   const owed = stage === "TO_PAY" || stage === "OVERDUE";

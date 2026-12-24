@@ -40,7 +40,7 @@ export type PaymentProof = {
   reviewed_at: string | null;
 };
 
-/** Payment acknowledgment. Not in the backend yet: expected from GET /v1/bills/{id}/receipt. */
+/** Payment acknowledgment. Returned by GET /v1/bills/{id}/receipt. */
 export type Receipt = {
   receipt_number: string;
   bill_id: string;
@@ -78,9 +78,9 @@ export function GetBillStage(bill: Bill, proofCount: number, today = ManilaToday
   return "TO_PAY";
 }
 
-/** Proof only on unpaid (SENT) bills. */
+/** Only the latest unpaid version accepts evidence. */
 export function CanSubmitProof(bill: Bill): boolean {
-  return bill.status === "SENT";
+  return bill.is_latest_version && (bill.status === "SENT" || bill.status === "REVISED");
 }
 
 /** Problem with a picked file, or null if fine. */
@@ -215,7 +215,7 @@ export function ReceiptAsText(receipt: Receipt, bill: Bill): string {
     `Receipt no.: ${receipt.receipt_number}`,
     `Bill: ${bill.unit_name}, ${FormatBillMonth(bill)} (${receipt.bill_id})`,
     `Amount paid: ${FormatPeso(receipt.amount)}`,
-    `Payment date: ${FormatDay(receipt.payment_date)}`,
+    `Confirmed on: ${FormatDay(receipt.payment_date)}`,
     `Paid by: ${receipt.payer_name}`,
     `Received by: ${receipt.payee_name}`,
     `Issued: ${new Date(receipt.issued_at).toLocaleString("en-PH")}`,

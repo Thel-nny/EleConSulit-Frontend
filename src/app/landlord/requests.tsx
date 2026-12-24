@@ -7,9 +7,7 @@ import { IconTile } from "../../components/ui/IconTile";
 import { api } from "../../lib/api";
 import { colors } from "../../lib/colors";
 import { errorMessage } from "../../lib/forms";
-import type { JoinRequest } from "../../lib/joinRequests";
-
-const KEY = ["join-requests", "pending"];
+import { pendingRequests, type JoinRequest } from "../../lib/joinRequests";
 
 /**
  * Tenants who scanned one of this landlord's room QR codes and are waiting.
@@ -19,17 +17,14 @@ export default function JoinRequests() {
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState("");
 
-  const requests = useQuery({
-    queryKey: KEY,
-    queryFn: () => api<JoinRequest[]>("/v1/join-requests"), // PENDING only by default
-  });
+  const requests = useQuery(pendingRequests);
 
   const decide = useMutation({
     mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
       api<JoinRequest>(`/v1/join-requests/${id}/${approve ? "approve" : "decline"}`, { method: "POST" }),
     onMutate: () => setActionError(""),
     onError: (e) => setActionError(errorMessage(e)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: pendingRequests.queryKey }),
   });
 
   return (

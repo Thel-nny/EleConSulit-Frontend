@@ -11,7 +11,7 @@ import {
   GetUnitSummary,
   MonthStart,
 } from "./TenantDashboard";
-import { GetBillStage, GetPaymentProofs, GetTenantBills, ManilaToday } from "./TenantBills";
+import { CanSubmitProof, GetBillStage, GetPaymentProofs, GetTenantBills, ManilaToday } from "./TenantBills";
 
 /** Re-check the meter every 5 minutes while the app is open. */
 const SUMMARY_REFRESH_MS = 5 * 60_000;
@@ -46,7 +46,7 @@ export function useTenantHome() {
   const proofs = useQuery({
     queryKey: ["tenant", "bills", latestBill?.id, "proofs"],
     queryFn: () => GetPaymentProofs(latestBill!.id),
-    enabled: latestBill?.status === "SENT",
+    enabled: !!latestBill && CanSubmitProof(latestBill),
   });
   const stage = latestBill
     ? GetBillStage(latestBill, proofs.data?.filter((proof) => proof.review_status === "SUBMITTED").length ?? 0, today)
@@ -91,7 +91,7 @@ export function useTenantHome() {
         unit ? summary.refetch() : null,
         unit ? readings.refetch() : null,
         unit ? bills.refetch() : null,
-        latestBill?.status === "SENT" ? proofs.refetch() : null,
+        !!latestBill && CanSubmitProof(latestBill) ? proofs.refetch() : null,
       ]),
   };
 }

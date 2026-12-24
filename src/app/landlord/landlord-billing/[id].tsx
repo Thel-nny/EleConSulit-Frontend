@@ -9,8 +9,10 @@ import { Screen } from "../../../components/ui/Screen";
 import { TextField } from "../../../components/ui/TextField";
 import { apiBaseUrl, ApiError } from "../../../lib/api";
 import { billExportError, exportBill, type BillExportAction } from "../../../lib/billExport";
+import { isLandlordRateInput, validLandlordRate } from "../../../lib/landlordBilling";
 import { colors } from "../../../lib/colors";
 import {
+  CanSubmitProof,
   DecidePaymentProof,
   FormatBillMonth,
   FormatDay,
@@ -28,9 +30,14 @@ export default function LandlordBillDetail() {
   const { id = "" } = useLocalSearchParams<{ id: string }>();
   const queryClient = useQueryClient();
   const bill = useQuery({ queryKey: ["landlord", "bills", id], queryFn: () => GetTenantBill(id), enabled: !!id });
-  const proofs = useQuery({ queryKey: ["landlord", "bills", id, "proofs"], queryFn: () => GetPaymentProofs(id), enabled: !!id });
+  const proofs = useQuery({
+    queryKey: ["landlord", "bills", id, "proofs"],
+    queryFn: () => GetPaymentProofs(id),
+    enabled: !!bill.data,
+  });
   const [working, setWorking] = useState<BillExportAction | null>(null);
   const [message, setMessage] = useState("");
+  const [savedRevision, setSavedRevision] = useState<{ originalId: string; version: number }>();
 
   async function run(action: BillExportAction) {
     if (!bill.data) return;
@@ -46,31 +53,56 @@ export default function LandlordBillDetail() {
     }
   }
 
-  if (bill.isPending || proofs.isPending) return <Screen back><ActivityIndicator color={colors.primary.DEFAULT} /></Screen>;
+  if (!id) {
+    return <Screen back><AppText className="text-danger">No bill was selected.</AppText></Screen>;
+  }
+  if (bill.isPending) return <Screen back><ActivityIndicator color={colors.primary.DEFAULT} /></Screen>;
   if (bill.isError || !bill.data) {
     return <Screen back><View className="gap-3 rounded-card border border-line bg-white p-4"><AppText className="text-danger">This bill is unavailable or you do not have access.</AppText><Button title="Try again" variant="outline" onPress={() => void bill.refetch()} /></View></Screen>;
   }
   const data = bill.data;
   return (
     <Screen
+      aboveTabs
       back
       hero={{ eyebrow: `${data.unit_name} · Version ${data.version}`, title: FormatPeso(data.total_amount), subtitle: FormatBillMonth(data) }}
-      footer={<View className="gap-2"><Button title="Download PDF" icon="download" loading={working === "download"} disabled={!!working} onPress={() => void run("download")} /><Button title="Share PDF" icon="share-2" variant="outline" loading={working === "share"} disabled={!!working} onPress={() => void run("share")} />{message ? <AppText accessibilityLiveRegion="polite" className="text-center text-sm text-muted">{message}</AppText> : null}</View>}
+      footer={<View className="gap-3"><Button title="Download PDF" icon="download" loading={working === "download"} disabled={!!working} onPress={() => void run("download")} /><Button title="Share PDF" icon="share-2" variant="outline" loading={working === "share"} disabled={!!working} onPress={() => void run("share")} />{message ? <AppText accessibilityLiveRegion="polite" className="text-center text-sm text-muted">{message}</AppText> : null}</View>}
     >
-      <BillBreakdown bill={data} />
-      <RevisionCard bill={data} onSaved={(revised) => {
-        queryClient.setQueryData(["landlord", "bills", revised.id], revised);
-        void queryClient.invalidateQueries({ queryKey: ["landlord", "bills"] });
-      }} />
-      <ProofReviewCard
-        bill={data}
-        proofs={proofs.data ?? []}
-        onSaved={(updated) => {
-          queryClient.setQueryData(["landlord", "bills", id], updated);
-          void proofs.refetch();
+      <View className="gap-5">
+        <BillBreakdown bill={data} />
+        <Button title="Refresh payment evidence" variant="outline" icon="refresh-cw"
+          onPress={() => void queryClient.invalidateQueries({ queryKey: ["landlord", "bills", id] })} />
+        {savedRevision?.originalId === data.id ? (
+          <AppText accessibilityLiveRegion="polite" className="text-sm text-primary">
+            Version {savedRevision.version} was created.
+          </AppText>
+        ) : null}
+        <RevisionCard key={data.id} bill={data} onSaved={(revised) => {
+          setSavedRevision({ originalId: data.id, version: revised.version });
+          queryClient.setQueryData(["landlord", "bills", revised.id], revised);
           void queryClient.invalidateQueries({ queryKey: ["landlord", "bills"] });
-        }}
-      />
+          void queryClient.invalidateQueries({ queryKey: ["landlord", "cycle-readings"] });
+          void queryClient.invalidateQueries({ queryKey: ["landlord", "billing-periods"] });
+        }} />
+        {proofs.isPending ? (
+          <ActivityIndicator accessibilityLabel="Loading payment evidence" color={colors.primary.DEFAULT} />
+        ) : proofs.isError ? (
+          <View className="gap-3 rounded-card border border-line bg-white p-4">
+            <AppText className="text-sm text-danger">Payment evidence could not be loaded.</AppText>
+            <Button title="Retry payment evidence" variant="outline" onPress={() => void proofs.refetch()} />
+          </View>
+        ) : (
+          <ProofReviewCard
+            bill={data}
+            proofs={proofs.data}
+            onSaved={(updated) => {
+              queryClient.setQueryData(["landlord", "bills", id], updated);
+              void queryClient.invalidateQueries({ queryKey: ["landlord", "billing-periods"] });
+              void queryClient.invalidateQueries({ queryKey: ["landlord", "bills"] });
+            }}
+          />
+        )}
+      </View>
     </Screen>
   );
 }
@@ -78,9 +110,12 @@ export default function LandlordBillDetail() {
 function RevisionCard({ bill, onSaved }: { bill: Bill; onSaved: (bill: Bill) => void }) {
   const [open, setOpen] = useState(false);
   const [reading, setReading] = useState(bill.current_reading_kwh);
-  const [rate, setRate] = useState(bill.rate_per_kwh);
+  const [rate, setRate] = useState(() => {
+    // Strip database padding (12.3400). Never silently round a historical rate.
+    const saved = String(Number(bill.rate_per_kwh));
+    return validLandlordRate(saved) ? saved : "";
+  });
   const [reason, setReason] = useState("");
-  const [savedVersion, setSavedVersion] = useState<number | null>(null);
   const revision = useMutation({
     mutationFn: () => ReviseBill(bill.id, {
       current_reading_kwh: reading,
@@ -92,23 +127,30 @@ function RevisionCard({ bill, onSaved }: { bill: Bill; onSaved: (bill: Bill) => 
     }),
     onSuccess: (saved) => {
       onSaved(saved);
-      setSavedVersion(saved.version);
       setOpen(false);
     },
   });
   if (bill.status === "DRAFT" || bill.status === "SUPERSEDED" || !bill.is_latest_version) return null;
   return (
-    <View className="mt-5 gap-3 rounded-card border border-line bg-white p-4">
+    <View className="gap-3 rounded-card border border-line bg-white p-4">
       <AppText weight="extrabold" className="text-lg text-ink">Correct this bill</AppText>
       <AppText className="text-sm leading-5 text-muted">A correction creates a new version. Version {bill.version} stays unchanged for the audit trail.</AppText>
-      {savedVersion ? <AppText className="text-sm text-primary">Version {savedVersion} was created. The original version remains unchanged.</AppText> : null}
       {open ? (
         <View className="gap-4">
           <TextField label="Corrected current reading (kWh)" value={reading} keyboardType="decimal-pad" onChangeText={setReading} />
-          <TextField label="Corrected rate (₱ per kWh)" value={rate} keyboardType="decimal-pad" onChangeText={setRate} />
+          <TextField
+            label="Corrected rate (₱ per kWh)"
+            value={rate}
+            keyboardType="decimal-pad"
+            placeholder="12.34"
+            onChangeText={(text) => {
+              if (isLandlordRateInput(text)) setRate(text);
+            }}
+            error={validLandlordRate(rate) ? undefined : "Enter ₱0.01 to ₱99.99 per kWh."}
+          />
           <TextField label="Reason for correction" value={reason} onChangeText={setReason} maxLength={255} error={!reason.trim() ? "A correction reason is required." : undefined} />
           {revision.isError ? <AppText className="text-sm text-danger">{serviceError(revision.error, "The revision was not saved.")}</AppText> : null}
-          <Button title="Save as new version" icon="save" loading={revision.isPending} disabled={!reason.trim() || !reading || !rate} onPress={() => revision.mutate()} />
+          <Button title="Save as new version" icon="save" loading={revision.isPending} disabled={!reason.trim() || !reading || !validLandlordRate(rate)} onPress={() => revision.mutate()} />
           <Button title="Cancel" variant="outline" disabled={revision.isPending} onPress={() => setOpen(false)} />
         </View>
       ) : <Button title="Create corrected version" icon="edit-3" variant="outline" onPress={() => setOpen(true)} />}
@@ -120,9 +162,9 @@ function ProofReviewCard({ bill, proofs, onSaved }: { bill: Bill; proofs: Paymen
   const submitted = proofs.filter((proof) => proof.review_status === "SUBMITTED");
   if (!proofs.length) return null;
   return (
-    <View className="mt-5 gap-3 rounded-card border border-line bg-white p-4">
+    <View className="gap-3 rounded-card border border-line bg-white p-4">
       <AppText weight="extrabold" className="text-lg text-ink">Payment evidence</AppText>
-      <AppText className="text-sm text-muted">{submitted.length ? `${submitted.length} submission${submitted.length === 1 ? "" : "s"} waiting for review.` : "All submitted evidence has been reviewed."}</AppText>
+      <AppText className="text-sm text-muted">{!CanSubmitProof(bill) ? "Review closed for this version." : submitted.length ? `${submitted.length} submission${submitted.length === 1 ? "" : "s"} waiting for review.` : "All submitted evidence has been reviewed."}</AppText>
       {proofs.map((proof) => <ProofDecision key={proof.id} bill={bill} proof={proof} onSaved={onSaved} />)}
     </View>
   );
@@ -151,6 +193,8 @@ function ProofDecision({ bill, proof, onSaved }: { bill: Bill; proof: PaymentPro
         <AppText className={proof.review_status === "APPROVED" ? "text-sm text-primary" : "text-sm text-danger"}>
           {proof.review_status === "APPROVED" ? "Approved · PAID" : `Rejected · ${result}${proof.rejection_note ? ` · ${proof.rejection_note}` : ""}`}
         </AppText>
+      ) : !CanSubmitProof(bill) ? (
+        <AppText className="text-sm text-muted">Review closed</AppText>
       ) : rejecting ? (
         <View className="gap-3">
           <TextField label="Rejection note" value={note} onChangeText={setNote} maxLength={255} error={!note.trim() ? "A rejection note is required." : undefined} />
@@ -192,7 +236,7 @@ function BillBreakdown({ bill }: { bill: Bill }) {
         <AppText weight="extrabold" className="text-lg text-ink">Overhead items</AppText>
         {bill.overheads.length ? bill.overheads.map((item, index) => <Line key={`${item.reason}-${index}`} label={item.reason} value={item.amount_per_kwh ? `${FormatPeso(item.amount_per_kwh)} / kWh` : "Included in rate"} />) : <AppText className="text-sm text-muted">No overhead items.</AppText>}
       </View>
-      <View className="rounded-card bg-primary-tint p-4"><AppText weight="bold" className="text-primary-dark">The PDF includes the previous and current meter-photo evidence stored with this bill&apos;s readings.</AppText></View>
+      <View className="rounded-card bg-primary-tint p-4"><AppText weight="bold" className="text-sm leading-5 text-primary-dark">The PDF includes the previous and current meter-photo evidence stored with this bill&apos;s readings.</AppText></View>
     </View>
   );
 }
