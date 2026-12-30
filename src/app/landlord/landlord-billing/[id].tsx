@@ -9,7 +9,7 @@ import { Screen } from "../../../components/ui/Screen";
 import { TextField } from "../../../components/ui/TextField";
 import { apiBaseUrl, ApiError } from "../../../lib/api";
 import { billExportError, exportBill, type BillExportAction } from "../../../lib/billExport";
-import { isLandlordRateInput, validLandlordRate } from "../../../lib/landlordBilling";
+import { correctedReadingError, isLandlordRateInput, validLandlordRate } from "../../../lib/landlordBilling";
 import { colors } from "../../../lib/colors";
 import {
   CanSubmitProof,
@@ -44,8 +44,12 @@ export default function LandlordBillDetail() {
     setWorking(action);
     setMessage("");
     try {
-      await exportBill(bill.data, action);
-      setMessage(action === "share" ? "Share menu opened for this bill version." : "Bill downloaded and opened.");
+      const result = await exportBill(bill.data, action);
+      setMessage({
+        preview: "Bill PDF opened in preview.",
+        share: "Share menu opened for this bill version.",
+        "save-menu": "Preview unavailable. The share menu opened so you could save a copy.",
+      }[result]);
     } catch (error) {
       setMessage(billExportError(error));
     } finally {
@@ -61,6 +65,9 @@ export default function LandlordBillDetail() {
     return <Screen back><View className="gap-3 rounded-card border border-line bg-white p-4"><AppText className="text-danger">This bill is unavailable or you do not have access.</AppText><Button title="Try again" variant="outline" onPress={() => void bill.refetch()} /></View></Screen>;
   }
   const data = bill.data;
+  if (data.status === "DRAFT" || data.status === "PENDING_READING" || data.status === "SUPERSEDED") {
+    return <Screen back><AppText>Open this room from Billing to view its current bill.</AppText></Screen>;
+  }
   return (
     <Screen
       aboveTabs
@@ -116,9 +123,10 @@ function RevisionCard({ bill, onSaved }: { bill: Bill; onSaved: (bill: Bill) => 
     return validLandlordRate(saved) ? saved : "";
   });
   const [reason, setReason] = useState("");
+  const readingError = correctedReadingError(reading, bill.previous_reading_kwh);
   const revision = useMutation({
     mutationFn: () => ReviseBill(bill.id, {
-      current_reading_kwh: reading,
+      current_reading_kwh: reading.trim(),
       rate_per_kwh: rate,
       provider_rate_per_kwh: bill.provider_rate_per_kwh,
       due_date: bill.due_date,
@@ -137,7 +145,7 @@ function RevisionCard({ bill, onSaved }: { bill: Bill; onSaved: (bill: Bill) => 
       <AppText className="text-sm leading-5 text-muted">A correction creates a new version. Version {bill.version} stays unchanged for the audit trail.</AppText>
       {open ? (
         <View className="gap-4">
-          <TextField label="Corrected current reading (kWh)" value={reading} keyboardType="decimal-pad" onChangeText={setReading} />
+          <TextField label="Corrected current reading (kWh)" value={reading} keyboardType="decimal-pad" onChangeText={setReading} error={readingError} />
           <TextField
             label="Corrected rate (₱ per kWh)"
             value={rate}
@@ -150,7 +158,7 @@ function RevisionCard({ bill, onSaved }: { bill: Bill; onSaved: (bill: Bill) => 
           />
           <TextField label="Reason for correction" value={reason} onChangeText={setReason} maxLength={255} error={!reason.trim() ? "A correction reason is required." : undefined} />
           {revision.isError ? <AppText className="text-sm text-danger">{serviceError(revision.error, "The revision was not saved.")}</AppText> : null}
-          <Button title="Save as new version" icon="save" loading={revision.isPending} disabled={!reason.trim() || !reading || !validLandlordRate(rate)} onPress={() => revision.mutate()} />
+          <Button title="Save as new version" icon="save" loading={revision.isPending} disabled={!reason.trim() || !!readingError || !validLandlordRate(rate)} onPress={() => revision.mutate()} />
           <Button title="Cancel" variant="outline" disabled={revision.isPending} onPress={() => setOpen(false)} />
         </View>
       ) : <Button title="Create corrected version" icon="edit-3" variant="outline" onPress={() => setOpen(true)} />}

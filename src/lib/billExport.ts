@@ -12,7 +12,7 @@ function safePart(value: string): string {
 }
 
 /** The file is only created after an authorized 200 response. */
-export async function exportBill(bill: Bill, action: BillExportAction): Promise<string> {
+export async function exportBill(bill: Bill, action: BillExportAction): Promise<"preview" | "share" | "save-menu"> {
   const token = await getToken();
   const response = await fetch(`${apiBaseUrl()}/v1/bills/${encodeURIComponent(bill.id)}/export`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -32,13 +32,17 @@ export async function exportBill(bill: Bill, action: BillExportAction): Promise<
   if (file.exists) file.delete();
   file.create();
   await file.write(bytes);
-  if (action === "share") {
-    if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing is not available on this device.");
-    await Sharing.shareAsync(file.uri, { mimeType: "application/pdf", dialogTitle: `Share ${bill.unit_name} bill` });
-  } else if (await File.canPreview(file)) {
+  if (action === "download" && await File.canPreview(file)) {
     await File.preview(file, { title: filename });
+    return "preview";
   }
-  return file.uri;
+  if (!(await Sharing.isAvailableAsync())) {
+    throw new Error(action === "download"
+      ? "This device cannot open or share the PDF. No copy was saved to your files."
+      : "Sharing is not available on this device.");
+  }
+  await Sharing.shareAsync(file.uri, { mimeType: "application/pdf", dialogTitle: `Share ${bill.unit_name} bill` });
+  return action === "share" ? "share" : "save-menu";
 }
 
 export function billExportError(error: unknown): string {

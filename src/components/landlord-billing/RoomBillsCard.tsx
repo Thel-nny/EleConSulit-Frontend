@@ -11,6 +11,7 @@ import { shortDay, type BillingCycle } from "../../lib/billingCycles";
 import { colors } from "../../lib/colors";
 import { errorMessage } from "../../lib/forms";
 import {
+  finalizedBillId,
   formatKwh,
   getCycleReadings,
   ocrConsumed,
@@ -82,7 +83,7 @@ export function RoomBillsCard({ cycle, upcoming, onOpenRoom, onSendAll }: Props)
       ) : (
         <>
           {visible.map((unit) => (
-            <RoomRow key={unit.assignment_id} unit={unit} onPress={upcoming || (blocked && !unit.bill_id) ? undefined : () => setTapped(unit.assignment_id)} />
+            <RoomRow key={unit.assignment_id} unit={unit} onPress={upcoming || (blocked && !finalizedBillId(unit)) ? undefined : () => setTapped(unit.assignment_id)} />
           ))}
           {!visible.length ? (
             <AppText className="py-3 text-center text-sm text-muted">No matching rooms or tenants.</AppText>
@@ -95,7 +96,9 @@ export function RoomBillsCard({ cycle, upcoming, onOpenRoom, onSendAll }: Props)
               onClose={() => setTapped(null)}
               onPrepare={(assignmentId) => {
                 setTapped(null);
-                const billId = units.find((u) => u.assignment_id === assignmentId)?.bill_id;
+                const unit = units.find((u) => u.assignment_id === assignmentId);
+                if (!unit) return;
+                const billId = finalizedBillId(unit);
                 if (billId) router.push(`/landlord/landlord-billing/${billId}`);
                 else onOpenRoom(assignmentId);
               }}

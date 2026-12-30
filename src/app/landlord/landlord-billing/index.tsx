@@ -10,7 +10,7 @@ import { Button } from "../../../components/ui/Button";
 import { DateField } from "../../../components/ui/DateField";
 import { Screen } from "../../../components/ui/Screen";
 import {
-  cycleKeys, cycleTitle, getCycles, monthEnd, orderCycleChoices, prepareNextCycle, remainingYearCycles,
+  cycleKeys, cycleTitle, getCycles, latestCycle, monthEnd, orderCycleChoices, prepareNextCycle, remainingYearCycles,
   removeCycle, scheduleYear, updateCycle, type BillingCycle, type CycleDates,
 } from "../../../lib/billingCycles";
 import { pendingRequests } from "../../../lib/joinRequests";
@@ -77,7 +77,7 @@ function PropertyBilling({ propertyId }: { propertyId: string }) {
   const [action, setAction] = useState<CycleAction>();
   const [notice, setNotice] = useState("");
   const today = ManilaToday();
-  const latest = cycles.data?.[0];
+  const latest = latestCycle(cycles.data ?? []);
   const choices = orderCycleChoices(cycles.data ?? [], today);
   const cycle = choices.find((item) => item.id === selected) ?? choices[0];
   const monthStart = `${today.slice(0, 7)}-01`;
@@ -105,7 +105,7 @@ function PropertyBilling({ propertyId }: { propertyId: string }) {
         queryClient.removeQueries({ queryKey: readingKeys.cycle(change.cycle.id) });
       }
       await queryClient.invalidateQueries({ queryKey: cycleKeys.list(propertyId) });
-      if (change.kind === "remove") setSelected(undefined);
+      if (change.kind !== "edit") setSelected(undefined);
       setAction(undefined);
       const messages = {
         create: "Billing cycle scheduled.",

@@ -45,7 +45,7 @@ export type CycleReadings = {
    */
   reading_date: string;
   provider: string;
-  /** The utility provider's rate, ₱/kWh, as a string like the rest of the API. */
+  /** The utility provider's rate, â‚±/kWh, as a string like the rest of the API. */
   provider_rate: string | null;
   units: UnitReading[];
 };
@@ -107,6 +107,10 @@ export const issueBill = (cycleId: string, bill: BillPreview) => issueBills(cycl
 
 /** Where a room stands for this cycle. */
 export type RoomBillStage = "SENT" | "READY" | "NEEDS_READING";
+
+export function finalizedBillId(unit: UnitReading) {
+  return unit.bill_status === "SENT" ? unit.bill_id : null;
+}
 
 export function roomBillStage(u: UnitReading): RoomBillStage {
   if (u.bill_status === "SENT") return "SENT";
@@ -196,6 +200,16 @@ export const filledOverheads = (rows: OverheadCost[]) =>
 
 export type BillErrors = Partial<Record<"previous" | "current" | "providerRate" | "landlordRate" | "dueDate", string>>;
 
+export function correctedReadingError(input: string, previous: string | null): string | undefined {
+  if (!input.trim()) return "Enter a corrected meter reading.";
+  if (!/^\d{1,9}(?:\.\d{1,3})?$/.test(input.trim())) {
+    return "Use up to 9 digits and up to 3 decimal places.";
+  }
+  const minimum = previous == null ? null : toNumber(previous);
+  if (minimum === null) return "Previous reading unavailable. Reload the bill.";
+  if (Number(input) < minimum) return `Enter at least ${previous} kWh (the previous reading).`;
+}
+
 /** Problems to show under each field. Blank required fields stay quiet until typed in. */
 export function checkBill(terms: BillTerms, reading: ReadingInput, cutoff: string): BillErrors {
   const errors: BillErrors = {};
@@ -210,7 +224,7 @@ export function checkBill(terms: BillTerms, reading: ReadingInput, cutoff: strin
 
   if (terms.providerRate !== "" && toNumber(terms.providerRate) === null) errors.providerRate = "Enter a valid rate.";
   if (terms.landlordRate !== "" && !validLandlordRate(terms.landlordRate)) {
-    errors.landlordRate = "Enter ₱0.01 to ₱99.99 per kWh.";
+    errors.landlordRate = "Enter â‚±0.01 to â‚±99.99 per kWh.";
   }
 
   if (terms.dueDate.length === 10) {

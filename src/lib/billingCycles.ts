@@ -107,6 +107,11 @@ export function cycleTiming(cycle: CycleDates, today: string): "Current" | "Upco
   return cycle.end_date < today ? "Previous" : "Current";
 }
 
+export function latestCycle(cycles: BillingCycle[]) {
+  return cycles.reduce<BillingCycle | undefined>((latest, cycle) =>
+    !latest || cycle.end_date > latest.end_date ? cycle : latest, undefined);
+}
+
 /** Picker order: current, soonest upcoming, then most recent previous. */
 export function orderCycleChoices(cycles: BillingCycle[], today: string): BillingCycle[] {
   const rank = { Current: 0, Upcoming: 1, Previous: 2 };
