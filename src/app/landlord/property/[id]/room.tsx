@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
+import { CapacityGate } from "../../../../components/landlord-property/CapacityGate";
 import { AppText } from "../../../../components/ui/AppText";
 import { Button } from "../../../../components/ui/Button";
 import { Checkbox } from "../../../../components/ui/Checkbox";
@@ -30,6 +31,11 @@ import { ManilaToday } from "../../../../lib/TenantBills";
 /** Add a room (with or without its submeter), or edit one: /landlord/property/{id}/room?roomId=… */
 export default function RoomScreen() {
   const { id, roomId } = useLocalSearchParams<{ id: string; roomId?: string }>();
+  const form = <RoomEditor id={id} roomId={roomId} />;
+  return roomId ? form : <CapacityGate id={id}>{form}</CapacityGate>;
+}
+
+function RoomEditor({ id, roomId }: { id: string; roomId?: string }) {
   const property = useQuery({ queryKey: keys.property(id), queryFn: () => getProperty(id) });
   const room = roomId ? property.data?.rooms.find((r) => r.id === roomId) : undefined;
 
@@ -71,6 +77,8 @@ function RoomForm({ property, room }: { property: PropertyDetail; room: Room | n
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: keys.property(property.id) });
       void queryClient.invalidateQueries({ queryKey: keys.properties });
+      void queryClient.invalidateQueries({ queryKey: ["landlord", "rooms", property.id] });
+      void queryClient.invalidateQueries({ queryKey: ["landlord", "capacity"] });
     },
     onSuccess: () => router.back(),
   });

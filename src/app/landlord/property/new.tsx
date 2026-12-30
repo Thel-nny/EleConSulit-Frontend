@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
+import { CapacityGate } from "../../../components/landlord-property/CapacityGate";
 import { PropertyFormFields } from "../../../components/landlord-property/PropertyFormFields";
 import { AppText } from "../../../components/ui/AppText";
 import { Button } from "../../../components/ui/Button";
@@ -18,6 +19,10 @@ import {
 
 /** Opened by "+ Add" on Home. Saves the property under the signed-in landlord. */
 export default function RegisterProperty() {
+  return <CapacityGate><RegistrationForm /></CapacityGate>;
+}
+
+function RegistrationForm() {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<PropertyForm>({ name: "", address: "", contact: "", provider: "MORE Power", cutoffDay: "" });
   const [errors, setErrors] = useState<PropertyErrors>({});
@@ -27,8 +32,12 @@ export default function RegisterProperty() {
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: keys.properties });
       queryClient.setQueryData(keys.property(saved.id), saved);
-      // Next natural step: add its rooms and submeters.
-      router.replace(`/landlord/property/${saved.id}/rooms`);
+      void queryClient.invalidateQueries({ queryKey: ["landlord", "capacity"] });
+      if (queryClient.getQueryData<unknown[]>(keys.properties)?.length === 0) {
+        router.dismissTo("/landlord/landlord-home");
+      } else {
+        router.replace(`/landlord/property/${saved.id}/rooms`);
+      }
     },
   });
 

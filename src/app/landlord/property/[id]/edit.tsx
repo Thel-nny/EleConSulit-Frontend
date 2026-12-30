@@ -65,6 +65,7 @@ function EditForm({ property }: { property: PropertyDetail }) {
     onSuccess: (saved) => {
       queryClient.setQueryData(keys.property(saved.id), saved);
       void queryClient.invalidateQueries({ queryKey: keys.properties });
+      void queryClient.invalidateQueries({ queryKey: ["landlord", "rooms", property.id] });
       void queryClient.invalidateQueries({ queryKey: cycleKeys.list(saved.id) });
       if (router.canGoBack()) router.back();
       else router.replace("/landlord/landlord-home");

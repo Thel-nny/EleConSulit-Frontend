@@ -4,30 +4,28 @@ import { colors } from "../../lib/colors";
 import { AppText } from "../ui/AppText";
 
 type Props = {
-  /** e.g. "June 1–30" */
-  periodLabel: string;
-  status?: string;
+  status: string;
   onPress: () => void;
 };
 
-export function BillingCycleBanner({ periodLabel, status = "readings ongoing", onPress }: Props) {
+export function BillingCycleBanner({ status, onPress }: Props) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`View billing cycle, ${periodLabel}, ${status}`}
-      className="flex-row items-center justify-between rounded-[28px] bg-primary py-4 pl-6 pr-4 active:bg-primary-dark"
+      accessibilityLabel={`View billing cycle, ${status}`}
+      className="flex-row items-center justify-between rounded-[26px] bg-primary py-[13px] pl-[22px] pr-[15px] active:bg-primary-dark"
     >
       <View className="flex-1 gap-0.5">
-        <AppText weight="extrabold" className="text-xl text-white">
+        <AppText weight="extrabold" className="text-[18px] text-white">
           View billing cycle
         </AppText>
-        <AppText className="text-[15px] text-glow">
-          {periodLabel} · {status}
+        <AppText className="text-[13px] text-glow-soft">
+          {status}
         </AppText>
       </View>
-      <View className="h-12 w-12 items-center justify-center rounded-full bg-primary-dark">
-        <Feather name="arrow-right" size={20} color={colors.white} />
+      <View className="h-[45px] w-[45px] items-center justify-center rounded-full bg-primary-dark">
+        <Feather name="arrow-right" size={16} color={colors.white} />
       </View>
     </Pressable>
   );

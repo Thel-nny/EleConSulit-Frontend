@@ -24,7 +24,11 @@ export default function JoinRequests() {
       api<JoinRequest>(`/v1/join-requests/${id}/${approve ? "approve" : "decline"}`, { method: "POST" }),
     onMutate: () => setActionError(""),
     onError: (e) => setActionError(errorMessage(e)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: pendingRequests.queryKey }),
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: pendingRequests.queryKey }),
+      queryClient.invalidateQueries({ queryKey: ["landlord", "rooms"] }),
+      queryClient.invalidateQueries({ queryKey: ["landlord", "cycle-readings"] }),
+    ]),
   });
 
   return (

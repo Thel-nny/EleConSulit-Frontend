@@ -42,10 +42,10 @@ export default function ConnectRoom() {
             </View>
             <View className="flex-1 gap-1.5">
               <AppText weight="extrabold" className="text-lg leading-[23px] text-ink">
-                Find the QR sticker on your submeter
+                Ask your landlord for a room invite
               </AppText>
               <AppText className="text-[13px] leading-[18px] text-muted">
-                It&apos;s on the front cover, next to the room number.
+                Scan the QR or type the code your landlord shares.
               </AppText>
             </View>
           </View>

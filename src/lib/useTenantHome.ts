@@ -25,7 +25,7 @@ export function useTenantHome() {
   // Six whole months back, plus the day before, so each month has a starting reading.
   const from = AddMonths(MonthStart(today), -6);
 
-  const units = useQuery({ queryKey: ["tenant", "units"], queryFn: GetUnits });
+  const units = useQuery({ queryKey: ["tenant", "units"], queryFn: GetUnits, refetchInterval: 30_000 });
   const unit = units.data?.[0];
 
   const summary = useQuery({

@@ -1,26 +1,4 @@
-/**
- * Data for the landlord home dashboard.
- *
- * Properties are REAL: GET /v1/properties (lib/landlordProperties.ts).
- * Still MOCK:
- *  - usage.kwh         = no endpoint yet; needs a billing-period kWh total per landlord
- *  - hasNotifications  = GET /v1/join-requests (pending) has at least one item
- */
-
 export type BillingPeriod = { start: Date; end: Date };
-
-export type LandlordDashboard = {
-  usage: { kwh: number; period: BillingPeriod };
-  hasNotifications: boolean;
-};
-
-export const mockDashboard: LandlordDashboard = {
-  usage: {
-    kwh: 318.7,
-    period: { start: new Date(2026, 5, 1), end: new Date(2026, 5, 30) },
-  },
-  hasNotifications: true,
-};
 
 export function greetingFor(date: Date) {
   const hour = date.getHours();

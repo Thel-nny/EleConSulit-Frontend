@@ -16,7 +16,11 @@ export function parseJoinCode(input: string): string | null {
   if (text.includes("://")) {
     const match = /^eleconsulit:\/\/join\/?\?(?:.*&)?code=([^&#]+)/i.exec(text);
     if (!match) return null;
-    text = decodeURIComponent(match[1]);
+    try {
+      text = decodeURIComponent(match[1]);
+    } catch {
+      return null;
+    }
   }
 
   const code = text.replace(/[\s-]/g, "").toUpperCase();
