@@ -21,13 +21,15 @@ export function LandlordBottomNavBar() {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { width, height } = size;
   const center = width / 2;
+  // The tabs already have 16 points of padding below their labels.
+  const bottomPadding = Math.max(0, insets.bottom - 16);
 
   return (
-    <View className="bg-surface px-[14px] pt-[21px]" style={{ paddingBottom: Math.max(insets.bottom, 8) }}>
+    <View className="bg-surface pt-[21px]">
       <View
         onLayout={({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}
-        className="min-h-[78px] flex-row items-center justify-between rounded-[26px] bg-white"
-        style={styles.bar}
+        className="min-h-[78px] flex-row items-center justify-between rounded-t-[26px] bg-white px-[14px]"
+        style={[styles.bar, { paddingBottom: bottomPadding }]}
       >
         {/* Cut a curved recess out of the white bar around the raised button. */}
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
