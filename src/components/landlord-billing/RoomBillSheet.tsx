@@ -23,7 +23,7 @@ type Props = {
   data: CycleReadings;
   onClose: () => void;
   /** Open the bill form for this room. */
-  onPrepare: (unitId: string) => void;
+  onPrepare: (assignmentId: string) => void;
 };
 
 /** A room's options on the Billing tab: prepare its bill, even before the cutoff. */
@@ -51,7 +51,7 @@ function Body({
   unit: UnitReading;
   data: CycleReadings;
   early: boolean;
-  onPrepare: (unitId: string) => void;
+  onPrepare: (assignmentId: string) => void;
   onClose: () => void;
   bottom: number;
 }) {
@@ -101,18 +101,18 @@ function Body({
           <Feather name="clock" size={18} color={colors.primary.DEFAULT} />
           <AppText className="flex-1 text-sm leading-5 text-body">
             The cutoff is {shortDay(data.end_date)}, but you can prepare this bill now. It will cover{" "}
-            {shortDay(data.start_date)} to today ({shortDay(data.reading_date)}), using the latest camera reading.
+            {shortDay(unit.period_start ?? data.start_date)} to {shortDay(unit.period_end ?? data.reading_date)}.
           </AppText>
         </View>
       ) : null}
 
       {stage === "SENT" ? (
-        <Button title="View bill" icon="file-text" variant="outline" onPress={() => onPrepare(unit.unit_id)} />
+        <Button title="View bill" icon="file-text" variant="outline" onPress={() => onPrepare(unit.assignment_id)} />
       ) : (
         <Button
           title={early ? "Prepare billing now" : "Prepare billing"}
           icon="file-plus"
-          onPress={() => onPrepare(unit.unit_id)}
+          onPress={() => onPrepare(unit.assignment_id)}
         />
       )}
       <Button title="Cancel" variant="outline" onPress={onClose} />

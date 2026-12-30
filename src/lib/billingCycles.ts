@@ -70,6 +70,12 @@ export function remainingYearCycles(start: string, today: string): CycleDates[] 
 }
 
 /** Closes a cycle after its cutoff; returns the next cycle. */
+export const recordMainBill = (cycleId: string, amount: string, kwh: string) =>
+  api<BillingCycle>(`/v1/billing-periods/${encodeURIComponent(cycleId)}/main-bill`, {
+    method: "PUT",
+    body: JSON.stringify({ main_bill_amount: amount, main_meter_kwh: kwh }),
+  });
+
 export const closeCycle = (cycleId: string) =>
   api<BillingCycle>(`/v1/billing-periods/${encodeURIComponent(cycleId)}/close`, { method: "POST" });
 

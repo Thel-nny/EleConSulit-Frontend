@@ -123,11 +123,11 @@ function PropertyBilling({ propertyId }: { propertyId: string }) {
     return <Button title="Retry billing cycles" variant="outline" onPress={() => void cycles.refetch()} />;
   }
 
-  function openForm(unitId?: string) {
+  function openForm(assignmentId?: string) {
     if (!cycle || cycle.start_date > today) return;
     router.push({
       pathname: "/landlord/landlord-billing/new-bill",
-      params: { propertyId, cycleId: cycle.id, ...(unitId ? { unitId } : { sendAll: "1" }) },
+      params: { propertyId, cycleId: cycle.id, ...(assignmentId ? { assignmentId } : { sendAll: "1" }) },
     });
   }
 

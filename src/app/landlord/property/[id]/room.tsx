@@ -77,6 +77,8 @@ function RoomForm({ property, room }: { property: PropertyDetail; room: Room | n
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: keys.property(property.id) });
       void queryClient.invalidateQueries({ queryKey: keys.properties });
+      void queryClient.invalidateQueries({ queryKey: ["landlord", "cycle-readings"] });
+      void queryClient.invalidateQueries({ queryKey: ["landlord", "billing-periods", property.id] });
       void queryClient.invalidateQueries({ queryKey: ["landlord", "rooms", property.id] });
       void queryClient.invalidateQueries({ queryKey: ["landlord", "capacity"] });
     },

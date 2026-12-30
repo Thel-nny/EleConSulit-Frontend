@@ -43,16 +43,17 @@ import { OverheadCostsInput } from "./OverheadCostsInput";
 import { SendAllBillsModal } from "./SendAllBillsModal";
 
 /**
- * Route: /landlord/landlord-billing/new-bill?propertyId=…&cycleId=…[&unitId=…][&sendAll=1]
+ * Route: /landlord/landlord-billing/new-bill?propertyId=…&cycleId=…[&assignmentId=…][&sendAll=1]
  * Loads the cycle, then its ESP32-CAM readings, then shows the form.
  */
 export function BillingFormScreen() {
   const {
     propertyId = "",
     cycleId = "",
+    assignmentId,
     unitId,
     sendAll,
-  } = useLocalSearchParams<{ propertyId: string; cycleId: string; unitId?: string; sendAll?: string }>();
+  } = useLocalSearchParams<{ propertyId: string; cycleId: string; assignmentId?: string; unitId?: string; sendAll?: string }>();
 
   // Same cache as the Billing tab, so this is usually instant.
   const cycles = useQuery({ queryKey: cycleKeys.list(propertyId), queryFn: () => getCycles(propertyId), enabled: !!propertyId });
@@ -113,14 +114,22 @@ export function BillingFormScreen() {
     );
   }
 
-  return <BillForm initialRate={rate.data ?? ""} data={readings.data} startUnitId={unitId} sendAllMode={sendAll === "1"} />;
+  // Older links only identified the room. Resolve them only for an unambiguous tenancy.
+  const candidates = readings.data.units.filter(u =>
+    (!unitId || u.unit_id === unitId) && (!assignmentId || u.assignment_id === assignmentId)
+  );
+  if ((unitId || assignmentId) && candidates.length !== 1) {
+    return <Screen back><AppText>Tenancy unavailable. Choose a room again.</AppText></Screen>;
+  }
+
+  return <BillForm key={cycleId} initialRate={rate.data ?? ""} data={readings.data} startAssignmentId={unitId || assignmentId ? candidates[0].assignment_id : undefined} sendAllMode={sendAll === "1"} />;
 }
 
-function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate: string; data: CycleReadings; startUnitId?: string; sendAllMode: boolean }) {
+function BillForm({ initialRate, data, startAssignmentId, sendAllMode }: { initialRate: string; data: CycleReadings; startAssignmentId?: string; sendAllMode: boolean }) {
   const queryClient = useQueryClient();
   const firstUnsent = data.units.find((u) => u.bill_status !== "SENT") ?? data.units[0];
-  const [unitId, setUnitId] = useState(
-    data.units.some((u) => u.unit_id === startUnitId) ? startUnitId! : firstUnsent.unit_id,
+  const [assignmentId, setAssignmentId] = useState(
+    data.units.some((u) => u.assignment_id === startAssignmentId) ? startAssignmentId! : firstUnsent.assignment_id,
   );
   // Rate, reasons and due date are the same for every room in the cycle.
   const [enteredTerms, setTerms] = useState<Omit<BillTerms, "providerRate">>({
@@ -134,15 +143,15 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
   const readingsFor = (room: CycleReadings["units"][number]) => {
     const fetched = readingInput(room);
     return {
-      previous: previousOverrides[room.unit_id] ?? fetched.previous,
-      current: currentOverrides[room.unit_id] ?? fetched.current,
+      previous: previousOverrides[room.assignment_id] ?? fetched.previous,
+      current: currentOverrides[room.assignment_id] ?? fetched.current,
     };
   };
   const [preview, setPreview] = useState<BillPreview | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const [toast, setToast] = useState("");
 
-  const unit = data.units.find((u) => u.unit_id === unitId) ?? data.units[0];
+  const unit = data.units.find((u) => u.assignment_id === assignmentId) ?? data.units[0];
   const reading = readingsFor(unit);
   const early = isEarly(data);
   const errors = checkBill(terms, reading, data.reading_date);
@@ -155,7 +164,7 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
   const allBills = unsent
     .map((u) => buildPreview(data, u, terms, readingsFor(u)))
     .filter((b): b is BillPreview => b !== null);
-  const skipped = unsent.filter((u) => !allBills.some((b) => b.unit.unit_id === u.unit_id));
+  const skipped = unsent.filter((u) => !allBills.some((b) => b.unit.assignment_id === u.assignment_id));
   const termsReady = validLandlordRate(terms.landlordRate) && isDay(terms.dueDate) && terms.dueDate > data.reading_date;
 
   // After sending: reload readings so "Sent" shows here and on the Billing tab.
@@ -166,21 +175,21 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
     setPreview(null);
     setConfirmAll(false);
     setToast(message);
-    const next = unsent.find((u) => !sentIds.includes(u.unit_id));
-    if (next) setUnitId(next.unit_id);
+    const next = unsent.find((u) => !sentIds.includes(u.assignment_id));
+    if (next) setAssignmentId(next.assignment_id);
   };
 
   const issue = useMutation({
     mutationFn: (bill: BillPreview) => issueBill(data.cycle_id, bill),
-    onSuccess: (_, bill) => afterSend([bill.unit.unit_id], `Bill sent to ${bill.unit.tenant_name}`),
+    onSuccess: (_, bill) => afterSend([bill.unit.assignment_id], `Bill sent to ${bill.unit.tenant_name}`),
   });
   const issueAll = useMutation({
-    mutationFn: () => issueBills(data.cycle_id, allBills),
+    mutationFn: (submitted: BillPreview[]) => issueBills(data.cycle_id, submitted),
     // All or nothing on the server: on failure no bill was sent.
-    onSuccess: (sent) =>
+    onSuccess: (_, submitted) =>
       afterSend(
-        sent.map((b) => b.unit_id),
-        `${sent.length} ${sent.length === 1 ? "bill" : "bills"} sent`,
+        submitted.map((b) => b.unit.assignment_id),
+        `${submitted.length} ${submitted.length === 1 ? "bill" : "bills"} sent`,
       ),
   });
 
@@ -256,12 +265,12 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
         {/* Room picker */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {data.units.map((u) => {
-            const selected = u.unit_id === unit.unit_id;
+            const selected = u.assignment_id === unit.assignment_id;
             const done = u.bill_status === "SENT";
             return (
               <Pressable
-                key={u.unit_id}
-                onPress={() => setUnitId(u.unit_id)}
+                key={u.assignment_id}
+                onPress={() => setAssignmentId(u.assignment_id)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 accessibilityLabel={`${u.unit_name}${done ? ", bill sent" : ""}`}
@@ -269,7 +278,7 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
               >
                 {done ? <Feather name="check" size={14} color={selected ? colors.white : colors.primary.DEFAULT} /> : null}
                 <AppText weight="bold" className={`text-sm ${selected ? "text-white" : "text-body"}`}>
-                  {u.unit_name}
+                  {u.unit_name}{data.units.some(other => other !== u && other.unit_id === u.unit_id) ? " - " + u.tenant_name : ""}
                 </AppText>
               </Pressable>
             );
@@ -300,7 +309,7 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
                   Bill sent
                 </AppText>
                 <AppText className="text-sm text-muted">
-                  {unit.tenant_name} can now see this bill in their app.
+                  Bill issued for {unit.tenant_name}.
                 </AppText>
               </View>
             </View>
@@ -312,17 +321,17 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
               <SectionTitle title="Billing period & readings" />
               <Card>
                 <View className="flex-row gap-4">
-                  <ReadOnly label="Start date" value={FormatDay(data.start_date)} />
+                  <ReadOnly label="Start date" value={FormatDay(unit.period_start ?? data.start_date)} />
                   <ReadOnly
-                    label={early ? "Billed until (today)" : "Cutoff date"}
-                    value={FormatDay(data.reading_date)}
+                    label="Billed through"
+                    value={FormatDay(unit.period_end ?? data.reading_date)}
                   />
                 </View>
                 {early ? (
                   <View className="flex-row gap-3 rounded-field bg-accent-soft p-3">
                     <Feather name="clock" size={18} color={colors.primary.DEFAULT} />
                     <AppText className="flex-1 text-sm leading-5 text-body">
-                      Billing early: the cutoff is {FormatDay(data.end_date)}. This bill covers usage up to today.
+                      Billing early: the cutoff is {FormatDay(data.end_date)}. This bill covers usage through {FormatDay(unit.period_end ?? data.reading_date)}.
                     </AppText>
                   </View>
                 ) : null}
@@ -332,7 +341,9 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
                   <View className="flex-row gap-3 rounded-field bg-peach-soft p-3">
                     <Feather name="alert-triangle" size={18} color={colors.danger} />
                     <AppText className="flex-1 text-sm leading-5 text-body">
-                      {unit.reading_error} Check the meter and enter the reading manually or wait for the camera.
+                      {unit.reading_error} {unit.bill_status === "PENDING_READING"
+                        ? "Refresh draft readings from Billing after review."
+                        : "Check the meter and enter the reading manually or wait for the camera."}
                     </AppText>
                   </View>
                 ) : (
@@ -348,8 +359,9 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
                   <View className="flex-1">
                     <TextField
                       label="Previous (kWh)"
+                      editable={unit.bill_status === "NOT_SENT"}
                       value={reading.previous}
-                      onChangeText={(t) => setPreviousOverrides((values) => ({ ...values, [unit.unit_id]: decimalInput(t, 3) }))}
+                      onChangeText={(t) => setPreviousOverrides((values) => ({ ...values, [unit.assignment_id]: decimalInput(t, 3) }))}
                       keyboardType="decimal-pad"
                       maxLength={12}
                       error={errors.previous}
@@ -358,8 +370,9 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
                   <View className="flex-1">
                     <TextField
                       label="Current (kWh)"
+                      editable={unit.bill_status === "NOT_SENT"}
                       value={reading.current}
-                      onChangeText={(t) => setCurrentOverrides((values) => ({ ...values, [unit.unit_id]: decimalInput(t, 3) }))}
+                      onChangeText={(t) => setCurrentOverrides((values) => ({ ...values, [unit.assignment_id]: decimalInput(t, 3) }))}
                       keyboardType="decimal-pad"
                       maxLength={13}
                       error={errors.current}
@@ -382,7 +395,7 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
               <SectionTitle title="Rates" hint="These apply to every room in this cycle." />
               <Card>
                 <ReadOnly
-                  label={`${data.provider} rate (admin-set)`}
+                  label={`${data.provider} rate`}
                   value={data.provider_rate === null ? "Rate not available" : `₱${data.provider_rate} / kWh`}
                 />
                 <TextField
@@ -449,7 +462,7 @@ function BillForm({ initialRate, data, startUnitId, sendAllMode }: { initialRate
         bills={allBills}
         skipped={skipped}
         onCancel={() => setConfirmAll(false)}
-        onSend={() => issueAll.mutate()}
+        onSend={() => issueAll.mutate(allBills)}
         sending={issueAll.isPending}
         error={issueAll.isError ? errorMessage(issueAll.error) : undefined}
       />

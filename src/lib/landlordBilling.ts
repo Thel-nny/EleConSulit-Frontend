@@ -15,6 +15,9 @@ import type { BillingCycle } from "./billingCycles";
 /** One room's OCR readings for the cycle, plus who lives there. */
 export type UnitReading = {
   unit_id: string;
+  assignment_id: string;
+  period_start?: string;
+  period_end?: string;
   unit_name: string;
   tenant_name: string;
   /** The tenant's mobile, if they added one. */
@@ -28,7 +31,7 @@ export type UnitReading = {
   /** Why a reading is missing, e.g. "The camera couldn't read the digits." */
   reading_error: string | null;
   /** Whether this room's bill for the cycle has been sent. */
-  bill_status: "NOT_SENT" | "SENT";
+  bill_status: "NOT_SENT" | "SENT" | "DRAFT" | "PENDING_READING";
   bill_id: string | null;
 };
 
@@ -60,7 +63,9 @@ type CycleReadingsJson = Omit<CycleReadings, "units"> & { units: UnitReadingJson
 
 const num = (v: string | null) => (v === null ? null : Number(v));
 
-/** Each billable room's ESP32-CAM readings for the cycle (up to today before the cutoff). */
+export const refreshDrafts = (cycleId: string) =>
+  api<CycleReadingsJson>(`/v1/billing-periods/${encodeURIComponent(cycleId)}/drafts`, { method: "POST" });
+
 export async function getCycleReadings(cycle: BillingCycle): Promise<CycleReadings> {
   const data = await api<CycleReadingsJson>(`/v1/billing-periods/${encodeURIComponent(cycle.id)}/readings`);
   return {
@@ -89,6 +94,7 @@ export function issueBills(cycleId: string, bills: BillPreview[]): Promise<Issue
       })),
       bills: bills.map((b) => ({
         unit_id: b.unit.unit_id,
+        assignment_id: b.unit.assignment_id,
         previous_kwh: String(b.previousKwh),
         current_kwh: String(b.currentKwh),
       })),
@@ -104,7 +110,7 @@ export type RoomBillStage = "SENT" | "READY" | "NEEDS_READING";
 
 export function roomBillStage(u: UnitReading): RoomBillStage {
   if (u.bill_status === "SENT") return "SENT";
-  if (u.current_kwh === null || u.previous_kwh === null || u.current_kwh < u.previous_kwh) return "NEEDS_READING";
+  if (u.bill_status === "PENDING_READING" || u.current_kwh === null || u.previous_kwh === null || u.current_kwh < u.previous_kwh) return "NEEDS_READING";
   return "READY";
 }
 
@@ -247,6 +253,7 @@ export function buildPreview(
   terms: BillTerms,
   reading: ReadingInput,
 ): BillPreview | null {
+  if (unit.bill_status === "PENDING_READING") return null;
   const errors = checkBill(terms, reading, data.reading_date);
   const consumed = consumedKwh(reading);
   const landlordRate = toNumber(terms.landlordRate);
@@ -254,9 +261,9 @@ export function buildPreview(
 
   return {
     unit,
-    startDate: data.start_date,
+    startDate: unit.period_start ?? data.start_date,
     // Billed before the cutoff: the period ends on the latest reading's day.
-    endDate: data.reading_date,
+    endDate: unit.period_end ?? data.reading_date,
     provider: data.provider,
     previousKwh: toNumber(reading.previous)!,
     currentKwh: toNumber(reading.current)!,

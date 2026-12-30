@@ -46,7 +46,7 @@ export function SendAllBillsModal({ visible, bills, skipped, onCancel, onSend, s
 
           <View className="overflow-hidden rounded-card border border-line bg-white">
             {bills.map((b, i) => (
-              <View key={b.unit.unit_id} className={`flex-row items-center gap-3 p-4 ${i > 0 ? "border-t border-line" : ""}`}>
+              <View key={b.unit.assignment_id} className={`flex-row items-center gap-3 p-4 ${i > 0 ? "border-t border-line" : ""}`}>
                 <View className="flex-1 gap-0.5">
                   <AppText weight="bold" className="text-[15px] text-ink">
                     {b.unit.unit_name} · {b.unit.tenant_name}

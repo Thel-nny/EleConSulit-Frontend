@@ -1,3 +1,5 @@
+import { ManilaToday } from "../../lib/TenantBills";
+import { CutoffActions } from "./CutoffActions";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
@@ -25,7 +27,7 @@ type Props = {
   cycle: BillingCycle;
   upcoming: boolean;
   /** Open one room's bill. */
-  onOpenRoom: (unitId: string) => void;
+  onOpenRoom: (assignmentId: string) => void;
   /** Open the bill form ready to send every room's bill. */
   onSendAll: () => void;
 };
@@ -48,6 +50,8 @@ export function RoomBillsCard({ cycle, upcoming, onOpenRoom, onSendAll }: Props)
     ? units.filter((unit) => [unit.unit_name, unit.tenant_name].some((name) => name.toLowerCase().includes(query)))
     : units;
   const unsent = units.filter((u) => u.bill_status !== "SENT").length;
+  const afterCutoff = cycle.end_date < ManilaToday() && cycle.status !== "BILLED";
+  const blocked = afterCutoff && (cycle.status === "OPEN" || cycle.rate_source !== "main_bill");
   const sentCount = units.length - unsent;
   const summary = upcoming
     ? `Billing opens ${shortDay(cycle.start_date)}`
@@ -55,6 +59,10 @@ export function RoomBillsCard({ cycle, upcoming, onOpenRoom, onSendAll }: Props)
 
   return (
     <View className="mt-1 gap-3.5">
+      {afterCutoff ? (
+        <CutoffActions key={cycle.status + cycle.rate_source} cycle={cycle}
+          pending={units.some(u => u.bill_status === "PENDING_READING")} />
+      ) : null}
       <RoomSearch
         summary={summary}
         enabled={units.length > 0}
@@ -74,7 +82,7 @@ export function RoomBillsCard({ cycle, upcoming, onOpenRoom, onSendAll }: Props)
       ) : (
         <>
           {visible.map((unit) => (
-            <RoomRow key={unit.unit_id} unit={unit} onPress={upcoming ? undefined : () => setTapped(unit.unit_id)} />
+            <RoomRow key={unit.assignment_id} unit={unit} onPress={upcoming || (blocked && !unit.bill_id) ? undefined : () => setTapped(unit.assignment_id)} />
           ))}
           {!visible.length ? (
             <AppText className="py-3 text-center text-sm text-muted">No matching rooms or tenants.</AppText>
@@ -82,19 +90,19 @@ export function RoomBillsCard({ cycle, upcoming, onOpenRoom, onSendAll }: Props)
 
           {!upcoming && readings.data ? (
             <RoomBillSheet
-              unit={units.find((u) => u.unit_id === tapped) ?? null}
+              unit={units.find((u) => u.assignment_id === tapped) ?? null}
               data={readings.data}
               onClose={() => setTapped(null)}
-              onPrepare={(unitId) => {
+              onPrepare={(assignmentId) => {
                 setTapped(null);
-                const billId = units.find((u) => u.unit_id === unitId)?.bill_id;
+                const billId = units.find((u) => u.assignment_id === assignmentId)?.bill_id;
                 if (billId) router.push(`/landlord/landlord-billing/${billId}`);
-                else onOpenRoom(unitId);
+                else onOpenRoom(assignmentId);
               }}
             />
           ) : null}
 
-          {upcoming || query ? null : unsent > 0 ? (
+          {upcoming || blocked || query ? null : unsent > 0 ? (
             <Button title={`Send all bills (${unsent})`} icon="send" onPress={onSendAll} />
           ) : (
             <View className="flex-row items-center justify-center gap-2 py-2">

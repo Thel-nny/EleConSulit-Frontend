@@ -3,6 +3,10 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const ts = require("typescript");
+// Node has no Expo runtime. Test the local API directly, without loading native modules.
+if (process.env.EXPO_PUBLIC_API_URL === "expo-lan") process.env.EXPO_PUBLIC_API_URL = "http://127.0.0.1:8000";
+const constants = require.resolve("expo-constants");
+require.cache[constants] = { exports: {} };
 let token;
 global.__DEV__ = true;
 // Load the same TypeScript functions as Metro, replacing only device storage.
@@ -17,7 +21,7 @@ require.extensions[".ts"] = (mod, filename) => {
   mod._compile(outputText, filename);
 };
 const { api, apiBaseUrl } = require("../src/lib/api");
-const { getProperties } = require("../src/lib/landlordProperties");
+const { getProperties, getProperty } = require("../src/lib/landlordProperties");
 const { getCycles } = require("../src/lib/billingCycles");
 const { getCycleReadings, buildPreview } = require("../src/lib/landlordBilling");
 const { GetTenantBills, GetTenantBill } = require("../src/lib/TenantBills");
@@ -44,11 +48,19 @@ async function check() {
     const props = await getProperties();
     const prop = props.find((p) => p.name === "Demo Boarding House");
     assert.ok(prop, "Seed the demo property first");
+    const detail = await getProperty(prop.id);
+    const managed = await api('/v1/properties/' + prop.id + '/rooms');
+    assert.equal(managed.id, prop.id);
+    assert.deepEqual(managed.rooms.map(r => r.id).sort(), detail.rooms.map(r => r.id).sort());
+    const capacity = await api('/v1/capacity?property_id=' + prop.id);
+    assert.equal(capacity.used, managed.rooms.length);
     const cycles = await getCycles(prop.id);
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
     const active = cycles.find((c) => c.start_date <= today && c.end_date >= today);
     assert.ok(active, "Prepare a cycle covering today");
     const data = await getCycleReadings(active);
+    assert.ok(data.units.every(u => u.assignment_id && u.unit_id && u.period_start && u.period_end));
+    assert.equal(new Set(data.units.map(u => u.assignment_id)).size, data.units.length);
     console.log(data.start_date, data.end_date, data.units.map((u) =>
       [u.unit_name, u.previous_kwh, u.current_kwh, u.bill_status]));
     assert.ok(data.units.length, "Assign a tenant and a submeter");

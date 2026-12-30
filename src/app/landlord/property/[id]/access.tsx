@@ -48,11 +48,11 @@ export default function RoomAccess() {
     client.invalidateQueries({ queryKey: ["landlord", "cycle-readings"] }),
   ]);
   const invite = useMutation({
-    mutationFn: () => api<Invitation>(`/v1/rooms/${roomId}/join-code`, { method: "POST" }),
+    mutationFn: () => api<Invitation>(`/v1/rooms/${encodeURIComponent(roomId)}/join-code`, { method: "POST" }),
     onSuccess: refresh,
   });
   const remove = useMutation({
-    mutationFn: (assignment: string) => api<void>(`/v1/rooms/${roomId}/tenants/${assignment}`, { method: "DELETE" }),
+    mutationFn: (assignment: string) => api<void>(`/v1/rooms/${encodeURIComponent(roomId)}/tenants/${encodeURIComponent(assignment)}`, { method: "DELETE" }),
     onSuccess: () => { invite.reset(); return refresh(); },
   });
   const code = invite.data?.room_id === roomId && room?.has_invite ? invite.data : null;

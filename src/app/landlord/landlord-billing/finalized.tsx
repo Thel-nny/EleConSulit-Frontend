@@ -23,7 +23,7 @@ export default function LandlordBills() {
   const [showPeriods, setShowPeriods] = useState(false);
   const insets = useSafeAreaInsets();
   const { finalized, periods } = useMemo(() => {
-    const finalized = (bills.data ?? []).filter((bill) => bill.status !== "DRAFT");
+    const finalized = (bills.data ?? []).filter((bill) => bill.status !== "DRAFT" && bill.status !== "PENDING_READING" && bill.status !== "SUPERSEDED");
     const labels = new Map<string, string>();
     for (const bill of finalized) {
       const key = periodKey(bill);

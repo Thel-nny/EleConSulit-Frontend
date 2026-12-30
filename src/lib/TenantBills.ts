@@ -3,7 +3,7 @@ import { ApiError, api } from "./api";
 /** Tenant bills, payment proofs and acknowledgments via /v1/bills. */
 
 /** Must match the backend's BillStatus enum. */
-export type BillStatus = "DRAFT" | "SENT" | "PAID" | "SUPERSEDED" | "REVISED";
+export type BillStatus = "PENDING_READING" | "OVERDUE" | "DRAFT" | "SENT" | "PAID" | "SUPERSEDED" | "REVISED";
 
 /** A bill from GET /v1/bills (amounts are strings). */
 export type Bill = {
@@ -67,20 +67,20 @@ export const MAX_PROOF_BYTES = 5 * 1024 * 1024;
 export const MAX_PROOFS_PER_BILL = 5;
 const PROOF_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-/** What the tenant sees; derived because the backend has no OVERDUE/PAYMENT_SUBMITTED. */
+/** Combine the saved status, due date and payment review state. */
 export type BillStage = "TO_PAY" | "OVERDUE" | "PROOF_SENT" | "PAID" | "REPLACED";
 
 export function GetBillStage(bill: Bill, proofCount: number, today = ManilaToday()): BillStage {
   if (bill.status === "PAID") return "PAID";
   if (bill.status === "SUPERSEDED" || !bill.is_latest_version) return "REPLACED";
   if (proofCount > 0) return "PROOF_SENT";
-  if (bill.due_date && bill.due_date < today) return "OVERDUE";
+  if (bill.status === "OVERDUE" || (bill.due_date && bill.due_date < today)) return "OVERDUE";
   return "TO_PAY";
 }
 
 /** Only the latest unpaid version accepts evidence. */
 export function CanSubmitProof(bill: Bill): boolean {
-  return bill.is_latest_version && (bill.status === "SENT" || bill.status === "REVISED");
+  return bill.is_latest_version && (bill.status === "SENT" || bill.status === "REVISED" || bill.status === "OVERDUE");
 }
 
 /** Problem with a picked file, or null if fine. */
