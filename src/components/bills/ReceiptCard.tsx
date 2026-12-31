@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { Directory } from "expo-file-system";
-import { Platform, View } from "react-native";
+import { Modal, Platform, View } from "react-native";
 import { ApiError } from "../../lib/api";
 import { DownloadAcknowledgment } from "../../lib/TenantBills";
 import { AppText } from "../ui/AppText";
@@ -18,6 +18,7 @@ export function ReceiptCard({ billId }: { billId: string }) {
           attachment.filename ?? `payment-acknowledgment-${billId}.pdf`,
         );
       } catch (error) {
+        if (IsFolderPickerCancelled(error)) return null;
         throw new AcknowledgmentSaveError(error instanceof Error ? error.message : null);
       }
     },
@@ -43,10 +44,6 @@ export function ReceiptCard({ billId }: { billId: string }) {
         </View>
       </View>
 
-      {download.isSuccess ? (
-        <AppText className="text-sm text-primary-dark">Saved {download.data}</AppText>
-      ) : null}
-
       {unavailable ? (
         <AppText className="text-sm text-muted">
           Acknowledgment not available. No file was downloaded.
@@ -59,14 +56,49 @@ export function ReceiptCard({ billId }: { billId: string }) {
             </AppText>
           ) : null}
           <Button
-            title="Download payment acknowledgment"
+            title="Download PDF"
             icon="download"
-            variant="outline"
+            variant="primary"
             loading={download.isPending}
             onPress={() => download.mutate()}
           />
         </>
       )}
+
+      <Modal
+        visible={download.isSuccess && !!download.data}
+        transparent
+        animationType="fade"
+        onRequestClose={() => download.reset()}
+      >
+        <View
+          accessibilityViewIsModal
+          className="flex-1 items-center justify-center px-6"
+          style={{ backgroundColor: "rgba(12, 24, 39, 0.55)" }}
+        >
+          <View className="w-full gap-5 rounded-card border border-line bg-white p-5">
+            <View className="items-center gap-3">
+              <IconTile icon="check-circle" tone="solid" size="lg" round />
+              <AppText weight="extrabold" className="text-center text-xl text-ink">
+                {Platform.OS === "web" ? "Download started" : "Download complete"}
+              </AppText>
+              <AppText className="text-center text-sm leading-5 text-muted">
+                {Platform.OS === "web"
+                  ? "Your browser should save the acknowledgment. Check its downloads."
+                  : "Your acknowledgment was saved to the folder you selected."}
+              </AppText>
+            </View>
+
+            <View className="rounded-field bg-surface px-4 py-3">
+              <AppText weight="semibold" className="text-center text-sm text-ink">
+                {download.data}
+              </AppText>
+            </View>
+
+            <Button title="Done" onPress={() => download.reset()} />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -96,7 +128,16 @@ function AcknowledgmentErrorMessage(error: unknown): string {
   return "The acknowledgment download failed for an unexpected reason.";
 }
 
-async function SaveAcknowledgment(content: Uint8Array<ArrayBuffer>, filename: string): Promise<string> {
+function IsFolderPickerCancelled(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const message = error.message.toLowerCase();
+  return message.includes("cancelled by the user") && (message.includes("picker") || message.includes("picking"));
+}
+
+async function SaveAcknowledgment(
+  content: Uint8Array<ArrayBuffer>,
+  filename: string,
+): Promise<string | null> {
   if (Platform.OS === "web") {
     const url = URL.createObjectURL(new Blob([content], { type: "application/pdf" }));
     const link = document.createElement("a");
