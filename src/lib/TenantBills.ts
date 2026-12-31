@@ -1,6 +1,6 @@
-import { ApiError, api } from "./api";
+import { ApiError, api, apiBinaryFile, type ApiBinaryFile } from "./api";
 
-/** Tenant bills, payment proofs and acknowledgments via /v1/bills. */
+/** Tenant bills and payment proofs via /v1/bills. */
 
 /** Must match the backend's BillStatus enum. */
 export type BillStatus = "DRAFT" | "SENT" | "PAID" | "SUPERSEDED";
@@ -25,26 +25,15 @@ export type Bill = {
 };
 
 /** One uploaded payment proof, as the backend returns it. */
+export type PaymentProofStatus = "PENDING" | "APPROVED" | "REJECTED";
+
 export type PaymentProof = {
   id: string;
   bill_id: string;
+  status: PaymentProofStatus;
   content_type: string;
   size_bytes: number;
   uploaded_at: string;
-};
-
-/** Payment acknowledgment. Not in the backend yet: expected from GET /v1/bills/{id}/receipt. */
-export type Receipt = {
-  receipt_number: string;
-  bill_id: string;
-  amount: string;
-  /** The day the landlord confirmed the payment, "YYYY-MM-DD". */
-  payment_date: string;
-  payer_name: string;
-  payee_name: string;
-  /** When the acknowledgment was issued. ISO 8601. */
-  issued_at: string;
-  disclaimer: string;
 };
 
 /** The photo a tenant picked, as expo-image-picker gives it. */
@@ -63,10 +52,14 @@ const PROOF_TYPES = ["image/jpeg", "image/png", "image/webp"];
 /** What the tenant sees; derived because the backend has no OVERDUE/PAYMENT_SUBMITTED. */
 export type BillStage = "TO_PAY" | "OVERDUE" | "PROOF_SENT" | "PAID" | "REPLACED";
 
-export function GetBillStage(bill: Bill, proofCount: number, today = ManilaToday()): BillStage {
+export function GetBillStage(
+  bill: Bill,
+  proofs: Pick<PaymentProof, "status">[],
+  today = ManilaToday(),
+): BillStage {
   if (bill.status === "PAID") return "PAID";
   if (bill.status === "SUPERSEDED") return "REPLACED";
-  if (proofCount > 0) return "PROOF_SENT";
+  if (proofs.some((proof) => proof.status === "PENDING")) return "PROOF_SENT";
   if (bill.due_date && bill.due_date < today) return "OVERDUE";
   return "TO_PAY";
 }
@@ -129,14 +122,9 @@ export function SubmitPaymentProof(billId: string, file: ProofFile): Promise<Pay
   });
 }
 
-/** The acknowledgment for a PAID bill, or null if none yet (404). */
-export async function GetReceipt(billId: string): Promise<Receipt | null> {
-  try {
-    return await api<Receipt>(`/v1/bills/${encodeURIComponent(billId)}/receipt`);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return null;
-    throw error;
-  }
+/** Gets the server-issued acknowledgment attachment for a PAID bill. */
+export function DownloadAcknowledgment(billId: string): Promise<ApiBinaryFile> {
+  return apiBinaryFile(`/v1/bills/${encodeURIComponent(billId)}/acknowledgment`);
 }
 
 // ---- Formatting -------------------------------------------------------------------
@@ -166,20 +154,4 @@ export function FormatDay(day: string): string {
 /** "November 2026": the month a bill is for. */
 export function FormatBillMonth(bill: Bill): string {
   return ParseDay(bill.period_start).toLocaleDateString("en-PH", { month: "long", year: "numeric" });
-}
-
-/** Receipt as plain text for sharing (until there's a PDF). */
-export function ReceiptAsText(receipt: Receipt, bill: Bill): string {
-  return [
-    "EleConSulit: Payment Acknowledgment",
-    `Receipt no.: ${receipt.receipt_number}`,
-    `Bill: ${bill.unit_name}, ${FormatBillMonth(bill)} (${receipt.bill_id})`,
-    `Amount paid: ${FormatPeso(receipt.amount)}`,
-    `Payment date: ${FormatDay(receipt.payment_date)}`,
-    `Paid by: ${receipt.payer_name}`,
-    `Received by: ${receipt.payee_name}`,
-    `Issued: ${new Date(receipt.issued_at).toLocaleString("en-PH")}`,
-    "",
-    receipt.disclaimer,
-  ].join("\n");
 }

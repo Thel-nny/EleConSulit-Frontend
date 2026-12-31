@@ -17,7 +17,6 @@ import {
   FormatPeso,
   GetBillStage,
   GetPaymentProofs,
-  GetReceipt,
   GetTenantBill,
   MAX_PROOFS_PER_BILL,
   type Bill,
@@ -33,11 +32,6 @@ export default function TenantBillDetail() {
   const proofs = useQuery({
     queryKey: ["tenant", "bills", id, "proofs"],
     queryFn: () => GetPaymentProofs(id),
-  });
-  const receipt = useQuery({
-    queryKey: ["tenant", "bills", id, "receipt"],
-    queryFn: () => GetReceipt(id),
-    enabled: bill.data?.status === "PAID",
   });
 
   // After an upload: reload this bill, its proofs, and the list.
@@ -75,7 +69,7 @@ export default function TenantBillDetail() {
 
   const data = bill.data;
   const sent = proofs.data;
-  const stage = GetBillStage(data, sent.length);
+  const stage = GetBillStage(data, sent);
 
   return (
     <Screen
@@ -116,16 +110,7 @@ export default function TenantBillDetail() {
         ) : null}
 
         {stage === "PAID" ? (
-          receipt.isPending ? (
-            <ActivityIndicator color={colors.primary.DEFAULT} />
-          ) : receipt.data ? (
-            <ReceiptCard receipt={receipt.data} bill={data} />
-          ) : (
-            <Notice icon="file-text" tone="neutral" title="Acknowledgment not available yet">
-              Your landlord confirmed this payment. Your payment acknowledgment will appear here once
-              it&apos;s issued.
-            </Notice>
-          )
+          <ReceiptCard billId={data.id} />
         ) : null}
 
         {sent.length > 0 ? <ProofList proofs={sent} /> : null}
@@ -209,6 +194,13 @@ function ProofList({ proofs }: { proofs: PaymentProof[] }) {
               <AppText weight="semibold" className="text-sm text-ink">
                 {proof.content_type === "application/pdf" ? "PDF" : "Photo"} ·{" "}
                 {Math.max(1, Math.round(proof.size_bytes / 1024))} KB
+              </AppText>
+              <AppText className="text-xs text-muted">
+                {proof.status === "PENDING"
+                  ? "Pending review"
+                  : proof.status === "APPROVED"
+                    ? "Approved"
+                    : "Rejected"}
               </AppText>
               <AppText className="text-xs text-muted">
                 Sent{" "}

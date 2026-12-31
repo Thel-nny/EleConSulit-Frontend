@@ -21,7 +21,7 @@ export function BillCard({ bill, onPress }: { bill: Bill; onPress: () => void })
     queryFn: () => GetPaymentProofs(bill.id),
     enabled: bill.status === "SENT",
   });
-  const stage = GetBillStage(bill, proofs.data?.length ?? 0);
+  const stage = GetBillStage(bill, proofs.data ?? []);
   const owed = stage === "TO_PAY" || stage === "OVERDUE";
 
   return (

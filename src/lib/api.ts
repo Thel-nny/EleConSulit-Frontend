@@ -22,6 +22,11 @@ export class ApiError extends Error {
   }
 }
 
+export type ApiBinaryFile = {
+  content: Uint8Array<ArrayBuffer>;
+  filename: string | null;
+};
+
 async function readDetail(response: Response): Promise<string | null> {
   try {
     const body: unknown = await response.json();
@@ -31,6 +36,29 @@ async function readDetail(response: Response): Promise<string | null> {
   } catch {
   }
   return null;
+}
+
+function getAttachmentFilename(header: string | null): string | null {
+  if (!header) return null;
+
+  const encoded = header.match(/filename\*\s*=\s*UTF-8''([^;]+)/i)?.[1]?.trim();
+  let filename: string | undefined;
+  if (encoded) {
+    try {
+      filename = decodeURIComponent(encoded.replace(/^"|"$/g, ""));
+    } catch {
+      filename = undefined;
+    }
+  }
+
+  filename ??= header.match(/filename\s*=\s*(?:"((?:\\.|[^"])*)"|([^;]*))/i)?.slice(1).find(Boolean)?.trim();
+  const safeName = filename
+    ?.split(/[\\/]/)
+    .pop()
+    ?.replace(/[<>:"|?*\u0000-\u001f]/g, "_")
+    .trim();
+
+  return safeName && safeName !== "." && safeName !== ".." ? safeName : null;
 }
 
 let onUnauthorized: (() => void) | undefined;
@@ -73,6 +101,48 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Downloads an authenticated PDF attachment and preserves its server filename. */
+export async function apiBinaryFile(path: string): Promise<ApiBinaryFile> {
+  if (!path.startsWith("/") || path.startsWith("//")) {
+    throw new Error("apiBinaryFile() needs a relative path like /v1/bills/{id}/acknowledgment");
+  }
+
+  const token = await getToken();
+  const headers = new Headers({ Accept: "application/pdf" });
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(`${baseUrl()}${path}`, {
+      headers,
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      if (response.status === 401 && token) onUnauthorized?.();
+      const retryAfter = Number(response.headers.get("Retry-After"));
+      throw new ApiError(
+        response.status,
+        await readDetail(response),
+        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
+      );
+    }
+
+    if (!response.headers.get("Content-Type")?.toLowerCase().startsWith("application/pdf")) {
+      throw new Error("The acknowledgment endpoint returned an unexpected file type.");
+    }
+
+    const content = new Uint8Array(await response.arrayBuffer());
+    if (content.byteLength === 0) throw new Error("The acknowledgment file was empty.");
+    return {
+      content,
+      filename: getAttachmentFilename(response.headers.get("Content-Disposition")),
+    };
   } finally {
     clearTimeout(timer);
   }
