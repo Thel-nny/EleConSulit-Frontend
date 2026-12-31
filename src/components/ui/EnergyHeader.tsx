@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -25,30 +25,21 @@ export type HeroProps = {
   topLeft?: ReactNode;
 };
 
-type Props = HeroProps & { onBack?: () => void };
+type Props = HeroProps & { topInsetApplied?: boolean; onBack?: () => void };
 
 
-export function EnergyHeader({ title, eyebrow, subtitle, topLeft, onBack }: Props) {
+export function EnergyHeader({ title, eyebrow, subtitle, topLeft, onBack, topInsetApplied }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16 }}>
+    <View style={{ paddingTop: topInsetApplied ? 8 : insets.top + 8, paddingHorizontal: 16 }}>
       <StatusBar style="dark" />
       <View
         accessibilityRole="header"
         className="gap-2.5 overflow-hidden bg-primary-dark px-5 pb-6 pt-[18px]"
         style={{ borderRadius: 28 }}
       >
-        {/* Light from the top-right corner, as in the design. */}
-        <Svg width="100%" height="100%" style={{ position: "absolute", top: 0, left: 0 }} pointerEvents="none">
-          <Defs>
-            <RadialGradient id="headerLight" cx="85%" cy="0%" r="75%">
-              <Stop offset="0" stopColor="#0E6B72" />
-              <Stop offset="1" stopColor={colors.primary.dark} />
-            </RadialGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#headerLight)" />
-        </Svg>
+        <HeaderLight />
 
         {onBack ? (
           <Pressable
@@ -82,6 +73,31 @@ export function EnergyHeader({ title, eyebrow, subtitle, topLeft, onBack }: Prop
           </Rise>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+// Measure the full card independently of its content padding and font scaling.
+function HeaderLight() {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  return (
+    <View
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      onLayout={({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}
+    >
+      {size.width > 0 && size.height > 0 ? (
+        <Svg width={size.width} height={size.height}>
+          <Defs>
+            <RadialGradient id={`headerLight-${id}`} cx="85%" cy="0%" r="75%">
+              <Stop offset="0" stopColor="#0E6B72" />
+              <Stop offset="1" stopColor={colors.primary.dark} />
+            </RadialGradient>
+          </Defs>
+          <Rect width={size.width} height={size.height} fill={`url(#headerLight-${id})`} />
+        </Svg>
+      ) : null}
     </View>
   );
 }

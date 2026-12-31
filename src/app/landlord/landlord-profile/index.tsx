@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useSession } from "../../../lib/session";
 import { View } from "react-native";
 import { AppText } from "../../../components/ui/AppText";
@@ -10,6 +11,7 @@ export default function LandlordProfile() {
       <AppText weight="extrabold" className="text-2xl text-primary">Profile</AppText>
       <AppText className="text-base text-muted">{me?.display_name}</AppText>
       <AppText className="text-base text-muted">{me?.email}</AppText>
+      <Button title={me?.mobile ? "Recovery mobile" : "Add a recovery mobile"} variant="outline" onPress={() => router.push("/recovery-mobile")} />
       <Button title="Sign out" variant="outline" onPress={() => void signOut()} />
     </View>
   );

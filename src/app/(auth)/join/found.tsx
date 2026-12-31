@@ -1,3 +1,5 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSession } from "../../../lib/session";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
@@ -8,7 +10,7 @@ import { IconTile } from "../../../components/ui/IconTile";
 import { Rise } from "../../../components/ui/Rise";
 import { Screen } from "../../../components/ui/Screen";
 import { StepCable } from "../../../components/ui/StepCable";
-import { ApiError } from "../../../lib/api";
+import { api, ApiError } from "../../../lib/api";
 import { colors } from "../../../lib/colors";
 import { errorMessage } from "../../../lib/forms";
 import { formatJoinCode, parseJoinCode } from "../../../lib/joinCode";
@@ -19,10 +21,19 @@ export default function RoomFound() {
   const code = params.code ? parseJoinCode(params.code) : null;
 
   const room = useRoomPreview(code);
+  const { me, isLoading } = useSession();
+  const client = useQueryClient();
+  const join = useMutation({
+    mutationFn: () => api("/v1/join-requests", { method: "POST", body: JSON.stringify({ code }) }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["join-requests", "mine"] });
+      router.dismissTo("/tenant");
+    },
+  });
 
   if (!code) return <Redirect href="/join" />; // opened without a valid code
 
-  if (room.isPending) {
+  if (room.isPending || isLoading) {
     return (
       <Screen back backTo="/join" hero={{ eyebrow: "Connect your room", title: "Checking code…" }}>
         <View className="flex-1 items-center justify-center gap-4 py-10">
@@ -74,7 +85,12 @@ export default function RoomFound() {
       backTo="/join"
       hero={{ eyebrow: "Connection found", title: "Room found" }}
       footer={
-        <Button
+        me?.role === "TENANT" ? (
+          <>
+            {join.error && <AppText className="text-danger">{errorMessage(join.error)}</AppText>}
+            <Button title="Request room access" loading={join.isPending} onPress={() => join.mutate()} />
+          </>
+        ) : <Button
           title="Continue to sign up"
           onPress={() => router.push({ pathname: "/join/create-account", params: { code } })}
         />
@@ -103,7 +119,7 @@ export default function RoomFound() {
           <View className="mt-2 flex-row items-center gap-3 rounded-full bg-white px-4 py-2">
             <PulseBolt />
             <AppText weight="semibold" className="text-sm text-body">
-              Submeter ready to connect
+              Landlord approval required
             </AppText>
           </View>
         </Rise>

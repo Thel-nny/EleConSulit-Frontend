@@ -14,10 +14,12 @@ type Props = {
   back?: boolean;
   backTo?: "/welcome" | "/join";
   footer?: ReactNode;
+  /** Keep scrolling content below the status bar. The tab bar handles the bottom inset. */
+  aboveTabs?: boolean;
 };
 
 
-export function Screen({ children, hero, dome, back, backTo = "/welcome", footer }: Props) {
+export function Screen({ children, hero, dome, back, backTo = "/welcome", footer, aboveTabs }: Props) {
   const header = !!(hero || dome);
   const insets = useSafeAreaInsets();
 
@@ -29,16 +31,17 @@ export function Screen({ children, hero, dome, back, backTo = "/welcome", footer
   return (
     <KeyboardAvoidingView
       className="flex-1 bg-surface"
+      style={aboveTabs ? { paddingTop: insets.top } : undefined}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingTop: header ? 0 : insets.top + 12 }}
+        contentContainerStyle={{ flexGrow: 1, paddingTop: header ? 0 : (aboveTabs ? 0 : insets.top) + 12 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         bounces={false}
       >
         {dome ? <DomeHeader {...dome} onBack={back ? goBack : undefined} /> : null}
-        {hero ? <EnergyHeader {...hero} onBack={back ? goBack : undefined} /> : null}
+        {hero ? <EnergyHeader {...hero} topInsetApplied={aboveTabs} onBack={back ? goBack : undefined} /> : null}
         <View className={`flex-1 px-6 pb-6 ${hero ? "pt-5" : ""}`}>
           {back && !header ? (
             <Pressable
@@ -55,7 +58,7 @@ export function Screen({ children, hero, dome, back, backTo = "/welcome", footer
         </View>
       </ScrollView>
       {footer ? (
-        <View className="gap-3 bg-surface px-6 pt-3" style={{ paddingBottom: insets.bottom + 16 }}>
+        <View className="gap-3 bg-surface px-6 pt-3" style={{ paddingBottom: aboveTabs ? 16 : insets.bottom + 16 }}>
           {footer}
         </View>
       ) : null}

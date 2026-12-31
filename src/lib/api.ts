@@ -1,10 +1,19 @@
+import Constants from "expo-constants";
 import { getToken } from "./auth";
 
 const TIMEOUT_MS = 15_000;
 
-function baseUrl(): string {
+export function apiBaseUrl(): string {
   const url = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, "");
   if (!url) throw new Error("EXPO_PUBLIC_API_URL is not set. Copy .env.example to .env.");
+  // Local Docker and Expo share a computer. Its Wi-Fi address can change between sessions.
+  if (__DEV__ && url === "expo-lan") {
+    const host = Constants.expoConfig?.hostUri?.split(":")[0];
+    if (!host || !/^(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}$/.test(host)) {
+      throw new Error("Connect Expo Go over LAN or set EXPO_PUBLIC_API_URL to the backend URL.");
+    }
+    return `http://${host}:8000`;
+  }
   if (!url.startsWith("https://") && !(__DEV__ && url.startsWith("http://"))) {
     throw new Error("EXPO_PUBLIC_API_URL must use https:// outside development.");
   }
@@ -57,7 +66,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(`${baseUrl()}${path}`, {
+    const response = await fetch(`${apiBaseUrl()}${path}`, {
       ...init,
       headers,
       signal: controller.signal,

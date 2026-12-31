@@ -16,6 +16,6 @@ export function useRoomPreview(code: string | null) {
       api<RoomPreview>("/v1/join-codes/check", { method: "POST", body: JSON.stringify({ code }) }),
     enabled: code !== null,
     retry: false, // a wrong code stays wrong; let the user retry by hand
-    staleTime: Infinity,
+    staleTime: 0, // Recheck on navigation because the landlord can rotate or withdraw a code.
   });
 }

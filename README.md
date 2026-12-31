@@ -311,7 +311,7 @@ Then test your change on a real phone.
 - App: press `Ctrl+C` in Terminal 2.
 - Backend: `docker compose down` in Terminal 1. Your data is kept for next time.
 
-If your IP address changed (for example, you joined a different Wi-Fi), update `.env` and restart with `npx expo start --go --clear`.
+If Expo and Docker run on the same computer, set `EXPO_PUBLIC_API_URL=expo-lan` to follow its Wi-Fi address automatically. After an address change, restart Expo and scan the new QR code. If you use a fixed API address in `.env`, update that address too. Check any firewall rule scoped to the old phone or computer address.
 
 ---
 
@@ -369,7 +369,8 @@ After changing `.env`, restart the dev server with `npx expo start --go --clear`
 
 | Where the app runs | Value of `EXPO_PUBLIC_API_URL` |
 | --- | --- |
-| Physical phone (Expo Go) | `http://<your-computer-LAN-IP>:8000` (find it with `ipconfig`, under "IPv4 Address") |
+| Physical phone with Expo Go and Docker on the Expo computer | `expo-lan` follows Expo's private IPv4 address on port 8000 during development. Use LAN mode. |
+| Physical phone with a separate API computer | `http://<api-computer-LAN-IP>:8000` (find it with `ipconfig`, under "IPv4 Address") |
 | Android emulator | `http://10.0.2.2:8000` |
 | Deployed backend | `https://<your-render-service>.onrender.com` |
 

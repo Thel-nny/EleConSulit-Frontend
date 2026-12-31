@@ -10,6 +10,7 @@ import { RoomCard, TipCard } from "../../components/dashboard/InfoCards";
 import { JoinStatus, StatusCard } from "../../components/dashboard/JoinStatus";
 import { ReadingCard, WhenRead } from "../../components/dashboard/ReadingCard";
 import { UsageChart } from "../../components/dashboard/UsageChart";
+import { Button } from "../../components/ui/Button";
 import { AppText } from "../../components/ui/AppText";
 import { Logo } from "../../components/ui/Logo";
 import { Rise } from "../../components/ui/Rise";
@@ -51,7 +52,10 @@ export default function TenantHome() {
           action={{ label: "Try again", onPress: () => void home.units.refetch() }}
         />
       ) : !unit ? (
-        <JoinStatus onJoined={() => void home.units.refetch()} />
+        <View className="gap-4">
+          <JoinStatus onJoined={() => void home.units.refetch()} />
+          <Button title="Scan QR or enter room code" onPress={() => router.push("/join")} />
+        </View>
       ) : (
         <View className="gap-4">
           {summary.isError || home.readings.isError || home.bills.isError ? (

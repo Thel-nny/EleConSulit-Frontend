@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 import { BillCard } from "../../../components/bills/BillCard";
@@ -11,11 +11,14 @@ import { GetTenantBills } from "../../../lib/TenantBills";
 
 /** The tenant's bills, newest first. */
 export default function TenantBills() {
+  const queryClient = useQueryClient();
   const bills = useQuery({ queryKey: ["tenant", "bills"], queryFn: GetTenantBills });
 
   return (
     <Screen hero={{ eyebrow: "Billing", title: "Your bills", subtitle: "Pay, send proof, and keep your receipts." }}>
       <View className="mt-2 gap-3">
+        <Button title="Refresh bills" icon="refresh-cw" variant="outline" loading={bills.isRefetching}
+          onPress={() => void queryClient.invalidateQueries({ queryKey: ["tenant", "bills"] })} />
         {bills.isPending ? (
           <View className="items-center py-12">
             <ActivityIndicator color={colors.primary.DEFAULT} />

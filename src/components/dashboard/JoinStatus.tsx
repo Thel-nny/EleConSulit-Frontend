@@ -46,13 +46,13 @@ export function JoinStatus({ onJoined }: { onJoined: () => void }) {
     );
   }
   if (latest.status === "APPROVED") {
-    // Approved, but the room isn't in /v1/units yet (e.g. the tenancy starts later).
+    // A historic approval does not imply current access.
     return (
       <StatusCard
         icon="check"
         tone="solid"
-        title={`${latest.room_name} is connected`}
-        body={`${latest.property_name}. Your usage, estimate, and bills will appear here.`}
+        title="No active room"
+        body="Refresh to check your access or ask your landlord for a new invitation."
         action={{ label: "Refresh", onPress: onJoined }}
       />
     );
